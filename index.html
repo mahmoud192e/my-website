@@ -110,7 +110,8 @@ async function connect(){
 async function claim(m){return fb.runTransaction(fs,async t=>{const c=dref("meta","counter"),d=await t.get(c),n=d.exists()?d.data().n+1:101,x={...m,code:"AFF"+n};t.set(c,{n});t.set(dref("members",x.code),x);return x})}
 const $=id=>document.getElementById(id), V=id=>$(id).value.trim();
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-const phoneOk=p=>/^01[0125]\d{8}$/.test(p);
+const normalizePhone=value=>{let p=String(value??"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[\s()\-]/g,"");if(p.startsWith("+20"))p="0"+p.slice(3);else if(p.startsWith("0020"))p="0"+p.slice(4);return p};
+const phoneOk=p=>/^01[0125]\d{8}$/.test(normalizePhone(p));
 const prod=id=>db.P.find(p=>p.id==id)||{n:"منتج محذوف"};
 const mk=c=>db.M.find(m=>m.code===c);
 let dtab="sum",joining=false,view="home",me="",admin=false,filter="new",dupOk="",last=null;
@@ -163,7 +164,7 @@ function submitOrder(){
  if(spam())return toast("محاولات كثيرة، انتظر قليلاً ثم أعد المحاولة");
  if(dupOk!==phone&&db.O.some(o=>o.phone===phone&&o.time>ago(48))){dupOk=phone;return toast("يوجد أوردر بنفس الرقم خلال 48 ساعة. اضغط مرة أخرى للتأكيد")}
  last={id:cloud?Date.now():Math.max(0,...db.O.map(o=>o.id))+1,code,name:V("name"),phone,alt,gov:V("gov"),addr:V("addr"),pid:p.id,qty:n,note:V("note"),price:sellOf(p),base:p.price,full:p.full+sellOf(p)-p.price,aff:p.aff+sellOf(p)-p.price,ship:GOV[V("gov")],ref:cfg().ref,tier:p.tier||"normal",st:0,time:Date.now(),track:"",reason:"",ticket:""};
- db.O.push(last);if(!cloud||admin)p.stock-=n;save();dupOk="";
+ db.O.push(last);p.stock-=n;save();dupOk="";
  $("after").innerHTML=`<p class="mt-2">✅ تم تسجيل الأوردر #${last.id}</p>`+(landing?"":`<button class="alt" onclick="confirmMsg()">نسخ رسالة تأكيد للعميل</button>`);
  if(!landing){const left=Math.max(0,cfg().goal-weekList(code,weekOf(Date.now())).filter(o=>o.st!=4).length);$("popt").textContent="عاش يا بطل! تم تسجيل الأوردر. "+(left?"باقيلك "+left+" أوردرات الأسبوع ده، ولما يتسلموا تاخد مكافأتك الأسبوعية!":"وصلت لعدد الهدف، ومكافأتك تنزل لما الأوردرات تتسلم.");$("pop").classList.remove("hidden")}
  ["name","phone","alt","addr","note"].forEach(i=>$(i).value="");dirty.clear();clearDraft(ORDER);$("warn").textContent="";$("qty").value=1
@@ -171,58 +172,32 @@ function submitOrder(){
 function confirmMsg(){const o=last;copy(`أهلاً ${o.name}، تم تسجيل طلبك: ${prod(o.pid).n} × ${o.qty}\nالإجمالي مع الشحن: ${o.price*o.qty+o.ship} ج\nالعنوان: ${o.gov}، ${o.addr}\nللتأكيد رد بكلمة "موافق".`)}
 
 async function register(){
-  const name=V("rn"),wa=V("rw").replace(/\\s+/g,""),cash=V("rc"),ref=V("rr").toUpperCase();
-  if(!name||!phoneOk(wa)||!/^010\\d{8}$/.test(cash))return toast("اكتب الاسم ورقم واتساب صحيح ورقم فودافون كاش يبدأ بـ 010");
-  if(ref&&!(cloud?/^AFF\\d+$/.test(ref):mk(ref)))return toast("كود الدعوة غير موجود");
-  if(db.M.some(m=>m.wa===wa))return toast("الرقم مسجل من قبل");
-  const extra=readProfile("r");if(!extra)return;
-  const cashName=V("rcn");if(!cashName)return toast("اكتب اسم صاحب المحفظة");
-  if(!$("agree").checked)return toast("لازم توافق على شروط المحفظة");
-  if(!sure("reg"+cash+cashName))return toast("المحفظة "+cash+" باسم "+cashName+"، صح؟ اضغط مرة أخرى للتأكيد");
-
-  let m={joined:Date.now(),name,wa,cash,cashName,agreed:Date.now(),ref,...extra};
-  if(cloud){
-    const pw=V("rpw");
-    if(pw.length<6)return toast("كلمة المرور 6 أحرف على الأقل");
-    const email=mail(wa);
-    let credential;
-    try{
-      credential=await au.createUserWithEmailAndPassword(auth,email,pw);
-    }catch(createError){
-      if(createError.code!=="auth/email-already-in-use"){
-        console.error("Firebase create account error:",createError);
-        const messages={
-          "auth/invalid-email":"صيغة البريد الداخلي غير مقبولة؛ راجع رقم الهاتف.",
-          "auth/weak-password":"كلمة المرور ضعيفة؛ استخدم 6 أحرف على الأقل.",
-          "auth/operation-not-allowed":"تسجيل Email/Password غير مفعّل في مشروع Firebase المستخدم.",
-          "auth/too-many-requests":"محاولات كثيرة؛ انتظر قليلاً ثم حاول مرة أخرى.",
-          "auth/network-request-failed":"تعذر الاتصال بـ Firebase؛ تحقق من الإنترنت."
-        };
-        return toast(messages[createError.code]||("تعذر إنشاء حساب Firebase: "+(createError.code||createError.message)));
-      }
-      try{
-        credential=await au.signInWithEmailAndPassword(auth,email,pw);
-      }catch(signInError){
-        console.error("Firebase existing account sign-in error:",signInError);
-        if(["auth/invalid-credential","auth/wrong-password","auth/user-not-found"].includes(signInError.code)){
-          return toast("هذا الرقم له حساب موجود بالفعل في Firebase Authentication، لكن كلمة المرور غير صحيحة. سجّل الدخول بكلمة المرور القديمة أو استخدم استعادة كلمة المرور.");
-        }
-        return toast("تعذر التحقق من الحساب الموجود: "+(signInError.code||signInError.message));
-      }
-      const existing=await fb.getDocs(fb.query(fb.collection(fs,"taager","main","members"),fb.where("uid","==",credential.user.uid)));
-      if(!existing.empty){
-        await au.signOut(auth);
-        return toast("الرقم مسجل بالفعل. سجّل الدخول من صفحة المسوقين.");
-      }
-    }
-    try{
-      m=await claim({...m,uid:credential.user.uid});
-    }catch(claimError){
-      console.error("Firestore member creation error:",claimError);
-      return toast("تم التحقق من حساب الدخول، لكن تعذر حفظ بيانات المسوق في Firestore: "+(claimError.code||claimError.message));
-    }
-  }else m.code="AFF"+(101+db.M.length);
-  me=m.code;if(!mk(me))db.M.push(m);(synced.M||={})[me]=norm(m);save();act(me);remember();clearDraft(REG);joining=false;dtab="sum";go("dash");toast("كودك: "+me)
+ const name=V("rn"),wa=normalizePhone(V("rw")),cash=normalizePhone(V("rc")),ref=V("rr").toUpperCase();
+ if(!name)return toast("اكتب اسمك");
+ if(!phoneOk(wa))return toast("رقم واتساب غير صحيح: اكتب 11 رقماً مصرياً يبدأ بـ 010 أو 011 أو 012 أو 015");
+ if(!/^010\d{8}$/.test(cash))return toast("رقم فودافون كاش يجب أن يتكون من 11 رقماً ويبدأ بـ 010");
+ if(ref&&!(cloud?/^AFF\d+$/.test(ref):mk(ref)))return toast("كود الدعوة غير موجود");
+ if(db.M.some(m=>m.wa===wa))return toast("الرقم مسجل من قبل");
+ const extra=readProfile("r");if(!extra)return;const cashName=V("rcn");if(!cashName)return toast("اكتب اسم صاحب المحفظة");if(!$("agree").checked)return toast("لازم توافق على شروط المحفظة");
+ if(!sure("reg"+cash+cashName))return toast("المحفظة "+cash+" باسم "+cashName+"، صح؟ اضغط مرة أخرى للتأكيد");
+ let m={joined:Date.now(),name,wa,cash,cashName,agreed:Date.now(),ref,...extra};if(cloud){const pw=V("rpw");if(pw.length<6)return toast("كلمة المرور 6 أحرف على الأقل");
+  try{
+   let u;
+   try{u=await au.createUserWithEmailAndPassword(auth,mail(wa),pw)}
+   catch(e){
+    if(e.code!=="auth/email-already-in-use")throw e;
+    try{u=await au.signInWithEmailAndPassword(auth,mail(wa),pw)}
+    catch(loginError){if(loginError.code==="auth/invalid-credential"||loginError.code==="auth/wrong-password"||loginError.code==="auth/user-not-found")return toast("هذا الرقم مسجل بالفعل. استخدم كلمة المرور القديمة أو سجّل الدخول.");throw loginError}
+    const existing=await fb.getDocs(fb.query(fb.collection(fs,"taager","main","members"),fb.where("uid","==",u.user.uid)));
+    if(!existing.empty)return toast("هذا الرقم لديه حساب بالفعل. سجّل الدخول بدلاً من إنشاء حساب جديد.");
+   }
+   m=await claim({...m,uid:u.user.uid});
+  }catch(e){
+   const messages={"auth/weak-password":"كلمة المرور يجب أن تكون 6 أحرف على الأقل","auth/invalid-email":"تعذر تجهيز بيانات التسجيل، راجع رقم الهاتف","auth/operation-not-allowed":"طريقة Email/Password غير مفعلة في Firebase Authentication","auth/network-request-failed":"تعذر الاتصال بالإنترنت، حاول مرة أخرى","auth/too-many-requests":"محاولات كثيرة. انتظر قليلاً ثم حاول","permission-denied":"تم إنشاء حساب الدخول لكن تعذر حفظ ملف المسوق في Firestore. راجع صلاحيات الكتابة"};
+   return toast("تعذر التسجيل: "+(messages[e.code]||e.code||e.message||"خطأ غير معروف"));
+  }
+ }else m.code="AFF"+(101+db.M.length);
+ me=m.code;if(!mk(me))db.M.push(m);(synced.M||={})[me]=norm(m);save();act(me);remember();clearDraft(REG);joining=false;dtab="sum";go("dash");toast("كودك: "+me)
 }
 const mail=p=>p+"@m.taager.app";
 async function login(){if(cloud){try{await au.signInWithEmailAndPassword(auth,mail(V("lc")),V("lp"));dirty.clear();go("dash")}catch(e){toast("رقم الموبايل أو كلمة المرور غلط")}return}const m=mk(V("lc").toUpperCase());if(!m)return toast("الكود غير موجود");if(m.off)return toast("الحساب موقوف، تواصل مع الإدارة");me=m.code;remember();act(me);render()}
@@ -431,7 +406,7 @@ admin:()=>{if(!admin)return`<div class="card space-y-2">${inp("pw","كلمة م�
  ${contestAdmin()}</div>${sec("set")}${cfgBox()}${shipBox()}
  <details class="card"><summary><b>القائمة السوداء</b></summary>${[...new Set(db.O.filter(o=>o.st==4).map(o=>o.phone))].map(p=>`<div>${esc(p)}</div>`).join("")||"فارغة"}</details>
  </div>${sec("aff")}<details class="card" open><summary><b>المسوقين</b></summary><input class="in" placeholder="بحث عن مسوق..." oninput="find(this)">${db.M.map(m=>`<div class="ord flex justify-between py-2 border-b" data-q="${esc(m.name+" "+m.code)}"><span>${m.off?"⚪":"🟢"} ${esc(m.name)} ${m.code}<small class="block opacity-70">${esc(m.gov||"")} ${esc(m.addr||"")}<br>${m.cashAt?"🔄 غيّر المحفظة "+new Date(m.cashAt).toLocaleDateString("ar-EG")+"<br>":""}كاش: ${esc(m.cash)} (${esc(m.cashName||"الاسم غير مسجل")})${m.hold?"<br>⛔ الرصيد معلق":""}${m.off?"<br>⛔ الحساب معلق":""}</small></span><span><a class="alt" target="_blank" href="https://wa.me/2${esc(m.wa)}">واتساب</a> <button class="alt" onclick="setRef('${m.code}')">حفظ الإحالة</button> <input id="rf${m.code}" type="number" min="0" class="in !w-24" placeholder="إحالة ج" value="${m.refAmt??''}"> <button class="alt" onclick="toggleFlag('${m.code}','hold')">${m.hold?"فك تعليق الرصيد":"تعليق الرصيد"}</button> <button class="alt" onclick="toggleFlag('${m.code}','off')">${m.off?"تفعيل الحساب":"تعليق المسوق"}</button></span></div>`).join("")}${inp("bc","كود المسوق")}${inp("ba","مبلغ المكافأة","number")}${inp("bn","سبب المكافأة (يظهر للمسوق)")}<button class="btn" onclick="bonus()">إضافة مكافأة</button></details>
- </div>${sec("prod")}<details id="addbox" class="card space-y-2"><summary class="btn">➕ إضافة منتج جديد</summary>${inp("pn","اسم المنتج")}${inp("pp","سعر البيع","number")}${inp("pf","عمولة تاجر الكاملة","number")}${inp("pa","عمولة المسوق","number")}${inp("ps","المخزون","number")}${inp("pw2","رابط محتوى الواتساب","url")}${picker("pimg","image")}${inp("pimg","رابط صورة المنتج","url")}${picker("pvid","video")}${inp("pvid","رابط فيديو AI (Drive أو واتساب)","url")}${area("pcopy")}${moreBox("pimgs")}${kitFields(k=>"p"+k)}${inp("pcat","التصنيف")}${tierSel("ptier")}${pinBox("ppin")}<button class="btn" onclick="addProduct()">إضافة</button></details>${editProducts()}</div>${sec("ord")}
+ </div>${sec("prod")}<details id="addbox" class="card space-y-2"><summary class="btn">➕ إضافة منتج جديد</summary>${inp("pn","اسم المنتج")}${inp("pp","سعر البيع","number")}${inp("pf","عمولة تاجر الكاملة","number")}${inp("pa","عمولة المسوق","number")}${inp("ps","المخزون","number")}${inp("pw2","رابط محتوى الواتساب","url")}${picker("pimgurl","image")}${inp("pimgurl","رابط صورة المنتج","url")}${picker("pvidurl","video")}${inp("pvidurl","رابط فيديو AI (Drive أو واتساب)","url")}${area("pcopy")}${moreBox("pimgs")}${kitFields(k=>"p"+k)}${inp("pcat","التصنيف")}${tierSel("ptier")}${pinBox("ppin")}<button class="btn" onclick="addProduct()">إضافة</button></details>${editProducts()}</div>${sec("ord")}
  <select class="in" onchange="filter=this.value;render()">${opts([["all","كل الأوردرات"],["new","المعلقة فقط (وضع التركيز)"],["dup","المكررة"],...ST.map((t,i)=>[String(i),t])],filter)}</select>
  <input class="in" placeholder="ابحث بالاسم أو الهاتف أو كود المسوق" oninput="find(this)">
  ${db.O.filter(o=>filter=="new"?o.st==0:filter=="dup"?dup(o):/^\d$/.test(filter)?o.st==filter:true).reverse().map(o=>`<div data-q="${esc(o.name+" "+o.phone+" "+o.code)}" class="ord card space-y-1 text-sm ${o.st==0&&o.time<ago(12)?"!border-2 !border-red-500 !bg-red-50 dark:!bg-red-950":""}"><b>${o.code} · ${esc(prod(o.pid).n)} × ${o.qty}</b>
@@ -445,7 +420,7 @@ function update(id){const o=db.O.find(o=>o.id==id),st=+V("s"+id);if(st==4&&!V("r
 function deliver(id){if(!sure("d"+id))return;const o=db.O.find(o=>o.id==id);o.st=3;o.stAt=Date.now();o.track=V("k"+id)||o.track;weekly(o.code);save();render();toast("نزلت "+o.aff*o.qty+" ج في رصيد "+o.code)}
 function smart(id){const o=db.O.find(o=>o.id==id);copy(`كود المسوق: ${o.code}\nالاسم: ${o.name}\nالهاتف: ${o.phone}\nبديل: ${o.alt}\nالمحافظة: ${o.gov}\nالعنوان: ${o.addr}\nالمنتج: ${prod(o.pid).n}\nالكمية: ${o.qty}\nملاحظات: ${o.note}`)}
 function bonus(){const code=V("bc").toUpperCase(),amt=+V("ba");if(!mk(code)||!(amt>0))return toast("تأكد من الكود والمبلغ");db.B.push({code,amt,time:Date.now(),note:V("bn")});save();render();toast("تمت إضافة المكافأة")}
-function addProduct(){if(busy)return toast("انتظر انتهاء الرفع");const n=V("pn"),price=+V("pp"),full=+V("pf"),aff=+V("pa");if(!n||!(price>0)||!(aff>0)||aff>full)return toast("أكمل البيانات، وعمولة المسوق لا تزيد عن الكاملة");db.P.push({id:Date.now(),n,price,full,aff,stock:+V("ps")||0,wa:V("pw2"),img:V("pimg"),video:V("pvid"),copy:V("pcopy"),tier:V("ptier"),cat:V("pcat"),imgs:lines("pimgs"),videos:urls("pvideos"),titles:list("ptitles"),tags:V("ptags"),pin:$("ppin").checked,obj:"لا توجد ردود جاهزة بعد."});save();clearDraft(PROD);render();toast("تمت الإضافة")}
+function addProduct(){if(busy)return toast("انتظر انتهاء الرفع");const n=V("pn"),price=+V("pp"),full=+V("pf"),aff=+V("pa");if(!n||!(price>0)||!(aff>0)||aff>full)return toast("أكمل البيانات، وعمولة المسوق لا تزيد عن الكاملة");db.P.push({id:Date.now(),n,price,full,aff,stock:+V("ps")||0,wa:V("pw2"),img:V("pimgurl"),video:V("pvidurl"),copy:V("pcopy"),tier:V("ptier"),cat:V("pcat"),imgs:lines("pimgs"),videos:urls("pvideos"),titles:list("ptitles"),tags:V("ptags"),pin:$("ppin").checked,obj:"لا توجد ردود جاهزة بعد."});save();clearDraft(PROD);render();toast("تمت الإضافة")}
 function download(name,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click()}
 function csv(){const cell=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';download("orders.csv","\ufeff"+[["رقم","كود","العميل","الهاتف","المحافظة","العنوان","المنتج","الكمية","الحالة"],...db.O.map(o=>[o.id,o.code,o.name,"\t"+o.phone,o.gov,o.addr,prod(o.pid).n,o.qty,ST[o.st]])].map(r=>r.map(cell).join(",")).join("\n"))}
 async function restore(f){try{const d=JSON.parse(await f.text());if(!["P","M","O","W","B"].every(k=>Array.isArray(d[k]))||!d.set)throw 0;db=d;save();render();toast("تمت الاستعادة")}catch(e){toast("ملف النسخة غير صالح")}}
@@ -461,8 +436,8 @@ function startContest(){const title=V("ct"),prize=+V("cp"),hours=+V("ch"),winner
 function stopContest(){const c=db.set.contest;if(!c.paid&&c.joined.length&&dupOk!=="stop"){dupOk="stop";return toast("الجوائز لم تُصرف. اضغط مرة أخرى لتأكيد الإيقاف")}c.on=false;dupOk="";save();render()}
 function payContest(){const c=db.set.contest;if(c.paid||Date.now()<c.end)return;if(db.O.some(o=>o.st==0&&inWindow(o,c)&&c.joined.includes(o.code)))return toast("راجع أوردرات المشتركين المعلقة أولاً");const w=contestRank(c).filter(m=>m.v>0).slice(0,c.winners);w.forEach(m=>db.B.push({code:m.code,amt:c.prize,time:Date.now()}));c.paid=true;save();render();toast("أضيفت الجوائز إلى رصيد "+w.length+" فائز")}
 function contestAdmin(){const c=db.set.contest;return`<div class="card space-y-2"><b>مسابقة كاش</b>${c?.on?`<p>${esc(c.title)}: ${c.winners} × ${c.prize} ج، ${Date.now()<c.end?`باقي <span id="cd" dir="ltr">${clock(c.end)}</span>`:"انتهت"}</p>${contestRank(c).map(m=>`<div>${esc(m.name)}: ${m.v}</div>`).join("")}${Date.now()>=c.end&&!c.paid?`<button class="btn" onclick="payContest()">صرف الجوائز للرصيد</button>`:""} <button class="alt" onclick="stopContest()">إيقاف المسابقة</button>`:`${inp("ct","عنوان المسابقة")}${inp("cp","جائزة كل فائز بالجنيه","number")}${inp("ch","المدة بالساعات","number","24")}${inp("cw","عدد الفائزين","number","1")}<button class="btn" onclick="startContest()">تفعيل المسابقة</button>`}</div>`}
-function editProducts(){return`<details class="card"><summary><b>تعديل أو حذف المنتجات</b></summary>${db.P.map(p=>`<div class="py-2 space-y-1 border-b"><b>${esc(p.n)}</b>${inp("name"+p.id,"اسم المنتج","text",p.n)}<div class="grid grid-cols-2 gap-2">${[["price","السعر الأساسي",p.price],["min","الحد الأدنى",minOf(p)],["full","عمولة تاجر",p.full],["aff","عمولة المسوق",p.aff],["stock","المخزون",p.stock]].map(([k,l,v])=>inp(k+p.id,l,"number",v)).join("")}</div>${picker("img"+p.id,"image")}${inp("img"+p.id,"رابط صورة المنتج","url",p.img||"")}${picker("video"+p.id,"video")}${inp("video"+p.id,"رابط فيديو AI","url",p.video||"")}${area("copy"+p.id,p.copy)}${moreBox("imgs"+p.id,p.imgs)}${kitFields(k=>k+p.id,p)}${inp("cat"+p.id,"التصنيف","text",p.cat||"")}${tierSel("tier"+p.id,p.tier)}${pinBox("pin"+p.id,p.pin)}<button class="btn" onclick="saveProduct(${p.id})">حفظ</button> <button class="rounded-xl bg-red-600 text-white font-bold px-4 py-2.5" onclick="delProduct(${p.id})">حذف المنتج</button></div>`).join("")}</details>`}
-function saveProduct(id){if(busy)return toast("انتظر انتهاء الرفع");const g=k=>+V(k+id),price=g("price"),min=g("min"),full=g("full"),aff=g("aff"),stock=g("stock");if(!(min>0&&min<=price&&aff>0&&aff<=full&&price-min<=aff&&stock>=0))return toast("راجع الأرقام: الحد الأدنى لا يزيد عن السعر، وفرق الخصم لا يزيد عن عمولة المسوق");const x=db.P.find(p=>p.id==id);if(x.price!==price||x.aff!==aff||minOf(x)!==min)x.priceAt=Date.now();Object.assign(x,{n:V("name"+id)||x.n,tier:V("tier"+id),cat:V("cat"+id),imgs:lines("imgs"+id),videos:urls("videos"+id),titles:list("titles"+id),tags:V("tags"+id),pin:$("pin"+id).checked,price,min,full,aff,stock,img:V("img"+id),video:V("video"+id),copy:V("copy"+id)});save();toast("تم الحفظ، ويسري على الأوردرات الجديدة")}
+function editProducts(){return`<details class="card"><summary><b>تعديل أو حذف المنتجات</b></summary>${db.P.map(p=>`<div class="py-2 space-y-1 border-b"><b>${esc(p.n)}</b>${inp("name"+p.id,"اسم المنتج","text",p.n)}<div class="grid grid-cols-2 gap-2">${[["price","السعر الأساسي",p.price],["min","الحد الأدنى",minOf(p)],["full","عمولة تاجر",p.full],["aff","عمولة المسوق",p.aff],["stock","المخزون",p.stock]].map(([k,l,v])=>inp(k+p.id,l,"number",v)).join("")}</div>${picker("imgurl"+p.id,"image")}${inp("imgurl"+p.id,"رابط صورة المنتج","url",p.img||"")}${picker("videourl"+p.id,"video")}${inp("videourl"+p.id,"رابط فيديو AI","url",p.video||"")}${area("copy"+p.id,p.copy)}${moreBox("imgs"+p.id,p.imgs)}${kitFields(k=>k+p.id,p)}${inp("cat"+p.id,"التصنيف","text",p.cat||"")}${tierSel("tier"+p.id,p.tier)}${pinBox("pin"+p.id,p.pin)}<button class="btn" onclick="saveProduct(${p.id})">حفظ</button> <button class="rounded-xl bg-red-600 text-white font-bold px-4 py-2.5" onclick="delProduct(${p.id})">حذف المنتج</button></div>`).join("")}</details>`}
+function saveProduct(id){if(busy)return toast("انتظر انتهاء الرفع");const g=k=>+V(k+id),price=g("price"),min=g("min"),full=g("full"),aff=g("aff"),stock=g("stock");if(!(min>0&&min<=price&&aff>0&&aff<=full&&price-min<=aff&&stock>=0))return toast("راجع الأرقام: الحد الأدنى لا يزيد عن السعر، وفرق الخصم لا يزيد عن عمولة المسوق");const x=db.P.find(p=>p.id==id);if(x.price!==price||x.aff!==aff||minOf(x)!==min)x.priceAt=Date.now();Object.assign(x,{n:V("name"+id)||x.n,tier:V("tier"+id),cat:V("cat"+id),imgs:lines("imgs"+id),videos:urls("videos"+id),titles:list("titles"+id),tags:V("tags"+id),pin:$("pin"+id).checked,price,min,full,aff,stock,img:V("imgurl"+id),video:V("videourl"+id),copy:V("copy"+id)});save();toast("تم الحفظ، ويسري على الأوردرات الجديدة")}
 setInterval(()=>{const e=$("cd"),c=db.set.contest;if(e&&c){Date.now()>=c.end?render():e.textContent=clock(c.end)}},1000);
 const hash=async t=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,"0")).join("");
 async function adminLogin(){const p=V("pw");if(cloud){try{await au.signInWithEmailAndPassword(auth,ADMIN_EMAIL,p)}catch(e){toast("تعذر الدخول: "+e.code)}return}if(db.set.pass?await hash(p)===db.set.pass:p===ADMIN_PASS){admin=true;dirty.clear();render()}else toast("كلمة المرور خطأ")}

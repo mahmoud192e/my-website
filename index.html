@@ -369,7 +369,7 @@ home:()=>`<div class="rounded-2xl bg-gradient-to-l from-white to-orange-50 text-
  <details class="text-sm"><summary>الرد على اعتراضات العملاء</summary>${esc(p.obj)}</details>
  <div class="flex flex-wrap gap-2"><button class="alt" onclick="me?(act(me),copy(location.href.split(/[?#]/)[0]+'?ref='+me+'&prod=${p.id}')):(toast('سجل دخولك بالكود أولاً'),go('dash'))">نسخ رابط العميل</button></div></div>`}).join(""),
 order:orderForm,
-dash:()=>{if(!me)return`<div class="card space-y-2"><b>دخول المسوقين</b>${cloud?`<button type="button" class="alt w-full" onclick="byEmail=!byEmail;dirty.clear();render()">${byEmail?"📱 الدخول برقم الواتساب":"📧 الدخول بالإيميل"}</button>`:""}${inp("lc",!cloud?"كود المسوق":byEmail?"الإيميل":"رقم الواتساب",byEmail?"email":"text")}${cloud?passInp("lp","كلمة المرور")+`<button type="button" class="text-sm underline" onclick="openForgot()">نسيت كلمة المرور؟</button>`:""}<button class="btn" onclick="login()">دخول</button></div>
+dash:()=>{if(!me)return`<div class="card space-y-2"><b>دخول المسوقين</b>${cloud?`<button type="button" class="alt w-full" onclick="byEmail=!byEmail;dirty.clear();render()">${byEmail?"📱 الدخول برقم الواتساب":"📧 الدخول بالإيميل"}</button>`:""}${inp("lc",!cloud?"كود المسوق":byEmail?"الإيميل":"رقم الواتساب",byEmail?"email":"text")}${cloud?passInp("lp","كلمة المرور")+`<button type="button" class="text-sm underline" onclick="openForgot()">نسيت كلمة المرور؟</button>`:""}<button class="btn block w-full" onclick="login()">دخول</button></div>
  <button class="btn w-full" onclick="joining=!joining;render()">انضم كمسوق جديد</button>
  ${joining?`<div class="card space-y-2">${inp("rn","الاسم")}${cloud?passInp("rpw","كلمة مرور (6 أحرف على الأقل)")+inp("rem","إيميلك (اختياري، لاستعادة كلمة المرور. لو كتبته هتدخل بيه)","email"):""}${inp("rw","رقم الواتساب","tel")}${inp("rc","رقم فودافون كاش","tel")}${inp("rcn","اسم صاحب المحفظة كما يظهر عند التحويل (عربي أو إنجليزي)")}${profileFields("r")}${agreeBox}${inp("rr","كود الدعوة (اختياري)","text",invite)}<button class="btn w-full" onclick="register()">إنشاء حسابي</button></div>`:""}`;
  if(mk(me)?.off)return`<div class="card text-center">⛔ حسابك معلق. تواصل مع خدمة العملاء.</div><button class="alt" onclick="logout()">خروج</button>`;
@@ -464,6 +464,7 @@ function render(){ Object.assign(GOV,db.set.gov||{});
  $("app").innerHTML=landing?orderForm():views[view]();
  shell(); notify();
  $("chat").hidden=view=="support"||view=="admin";
+ if(view=="dash"&&!me)$("wa").classList.add("hidden");
  setPrice();restoreDrafts();total()
 }
 addEventListener("hashchange",()=>{if(location.hash==="#admin")go("admin")});

@@ -171,17 +171,58 @@ function submitOrder(){
 function confirmMsg(){const o=last;copy(`أهلاً ${o.name}، تم تسجيل طلبك: ${prod(o.pid).n} × ${o.qty}\nالإجمالي مع الشحن: ${o.price*o.qty+o.ship} ج\nالعنوان: ${o.gov}، ${o.addr}\nللتأكيد رد بكلمة "موافق".`)}
 
 async function register(){
- const name=V("rn"),wa=V("rw"),cash=V("rc"),ref=V("rr").toUpperCase();
- if(!name||!phoneOk(wa)||!/^010\d{8}$/.test(cash))return toast("اكتب الاسم وواتساب صحيح ورقم فودافون كاش يبدأ بـ 010");
- if(ref&&!(cloud?/^AFF\d+$/.test(ref):mk(ref)))return toast("كود الدعوة غير موجود");
- if(db.M.some(m=>m.wa===wa))return toast("الرقم مسجل من قبل");
- const extra=readProfile("r");if(!extra)return;const cashName=V("rcn");if(!cashName)return toast("اكتب اسم صاحب المحفظة");if(!$("agree").checked)return toast("لازم توافق على شروط المحفظة");
- if(!sure("reg"+cash+cashName))return toast("المحفظة "+cash+" باسم "+cashName+"، صح؟ اضغط مرة أخرى للتأكيد");
- let m={joined:Date.now(),name,wa,cash,cashName,agreed:Date.now(),ref,...extra};if(cloud){const pw=V("rpw");if(pw.length<6)return toast("كلمة المرور 6 أحرف على الأقل");
-  try{let u;try{u=await au.createUserWithEmailAndPassword(auth,mail(wa),pw)}catch(e){if(e.code!=="auth/email-already-in-use")throw e;u=await au.signInWithEmailAndPassword(auth,mail(wa),pw);
-    if(!(await fb.getDocs(fb.query(fb.collection(fs,"taager","main","members"),fb.where("uid","==",u.user.uid)))).empty)return toast("الرقم مسجل، سجل دخول")}
-   m=await claim({...m,uid:u.user.uid})}catch(e){return toast("تعذر التسجيل: "+e.code)}}else m.code="AFF"+(101+db.M.length);
- me=m.code;if(!mk(me))db.M.push(m);(synced.M||={})[me]=norm(m);save();act(me);remember();clearDraft(REG);joining=false;dtab="sum";go("dash");toast("كودك: "+me)
+  const name=V("rn"),wa=V("rw").replace(/\\s+/g,""),cash=V("rc"),ref=V("rr").toUpperCase();
+  if(!name||!phoneOk(wa)||!/^010\\d{8}$/.test(cash))return toast("اكتب الاسم ورقم واتساب صحيح ورقم فودافون كاش يبدأ بـ 010");
+  if(ref&&!(cloud?/^AFF\\d+$/.test(ref):mk(ref)))return toast("كود الدعوة غير موجود");
+  if(db.M.some(m=>m.wa===wa))return toast("الرقم مسجل من قبل");
+  const extra=readProfile("r");if(!extra)return;
+  const cashName=V("rcn");if(!cashName)return toast("اكتب اسم صاحب المحفظة");
+  if(!$("agree").checked)return toast("لازم توافق على شروط المحفظة");
+  if(!sure("reg"+cash+cashName))return toast("المحفظة "+cash+" باسم "+cashName+"، صح؟ اضغط مرة أخرى للتأكيد");
+
+  let m={joined:Date.now(),name,wa,cash,cashName,agreed:Date.now(),ref,...extra};
+  if(cloud){
+    const pw=V("rpw");
+    if(pw.length<6)return toast("كلمة المرور 6 أحرف على الأقل");
+    const email=mail(wa);
+    let credential;
+    try{
+      credential=await au.createUserWithEmailAndPassword(auth,email,pw);
+    }catch(createError){
+      if(createError.code!=="auth/email-already-in-use"){
+        console.error("Firebase create account error:",createError);
+        const messages={
+          "auth/invalid-email":"صيغة البريد الداخلي غير مقبولة؛ راجع رقم الهاتف.",
+          "auth/weak-password":"كلمة المرور ضعيفة؛ استخدم 6 أحرف على الأقل.",
+          "auth/operation-not-allowed":"تسجيل Email/Password غير مفعّل في مشروع Firebase المستخدم.",
+          "auth/too-many-requests":"محاولات كثيرة؛ انتظر قليلاً ثم حاول مرة أخرى.",
+          "auth/network-request-failed":"تعذر الاتصال بـ Firebase؛ تحقق من الإنترنت."
+        };
+        return toast(messages[createError.code]||("تعذر إنشاء حساب Firebase: "+(createError.code||createError.message)));
+      }
+      try{
+        credential=await au.signInWithEmailAndPassword(auth,email,pw);
+      }catch(signInError){
+        console.error("Firebase existing account sign-in error:",signInError);
+        if(["auth/invalid-credential","auth/wrong-password","auth/user-not-found"].includes(signInError.code)){
+          return toast("هذا الرقم له حساب موجود بالفعل في Firebase Authentication، لكن كلمة المرور غير صحيحة. سجّل الدخول بكلمة المرور القديمة أو استخدم استعادة كلمة المرور.");
+        }
+        return toast("تعذر التحقق من الحساب الموجود: "+(signInError.code||signInError.message));
+      }
+      const existing=await fb.getDocs(fb.query(fb.collection(fs,"taager","main","members"),fb.where("uid","==",credential.user.uid)));
+      if(!existing.empty){
+        await au.signOut(auth);
+        return toast("الرقم مسجل بالفعل. سجّل الدخول من صفحة المسوقين.");
+      }
+    }
+    try{
+      m=await claim({...m,uid:credential.user.uid});
+    }catch(claimError){
+      console.error("Firestore member creation error:",claimError);
+      return toast("تم التحقق من حساب الدخول، لكن تعذر حفظ بيانات المسوق في Firestore: "+(claimError.code||claimError.message));
+    }
+  }else m.code="AFF"+(101+db.M.length);
+  me=m.code;if(!mk(me))db.M.push(m);(synced.M||={})[me]=norm(m);save();act(me);remember();clearDraft(REG);joining=false;dtab="sum";go("dash");toast("كودك: "+me)
 }
 const mail=p=>p+"@m.taager.app";
 async function login(){if(cloud){try{await au.signInWithEmailAndPassword(auth,mail(V("lc")),V("lp"));dirty.clear();go("dash")}catch(e){toast("رقم الموبايل أو كلمة المرور غلط")}return}const m=mk(V("lc").toUpperCase());if(!m)return toast("الكود غير موجود");if(m.off)return toast("الحساب موقوف، تواصل مع الإدارة");me=m.code;remember();act(me);render()}

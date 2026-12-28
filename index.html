@@ -418,8 +418,8 @@ async function doReset(){const code=pwFor,m=mk(code);if(!m)return toast("الم�
  try{await mod.app.deleteApp(app2)}catch(e){}
  const doc={...m,uid,loginEmail:email,loginResetAt:Date.now()};
  let saved=false,err2="";
- try{await fb.setDoc(dref("members",code),doc);saved=true}
- catch(e){err2=e.code||e.message||"";try{await fb.updateDoc(dref("members",code),{uid,loginEmail:email,loginResetAt:Date.now()});saved=true}catch(e2){err2=(e2.code||e2.message||err2)}}
+ try{await fb.updateDoc(dref("members",code),{uid,loginEmail:email,loginResetAt:Date.now()});saved=true}
+ catch(e){err2=e.code||e.message||"";try{await fb.setDoc(dref("members",code),doc);saved=true}catch(e2){err2=(e2.code||e2.message||err2)}}
  if(!saved){if(btn)btn.disabled=false;return toast("الحساب اتعمل بس قاعدة البيانات رفضت حفظ الربط: "+err2)}
  m.uid=uid;m.loginEmail=email;m.loginResetAt=Date.now();pwOut={name:m.name,code,email,pw,wa:m.wa};render();showResetDone()}
 async function mailReset(){const email=(V("rzmail")||"").trim().toLowerCase();

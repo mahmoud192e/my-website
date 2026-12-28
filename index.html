@@ -91,7 +91,7 @@ function live(){const keep=[...dirty].map(id=>[id,$(id)?.value,$(id)?.checked]),
 async function connect(){
  const base="https://www.gstatic.com/firebasejs/10.12.2/firebase-";
  const[a,f,x]=await Promise.all([import(base+"app.js"),import(base+"firestore.js"),import(base+"auth.js")]);
- fb=f;au=x;const app=a.initializeApp(firebaseConfig);fs=f.getFirestore(app);auth=x.getAuth(app);mod={app,auth:x};
+ fb=f;au=x;const app=a.initializeApp(firebaseConfig);fs=f.getFirestore(app);auth=x.getAuth(app);mod={app:a,auth:x};
  const waiting=new Set(["P","set","auth"]);let unsub=[],noSet=false;
  const got=(k,changed,fresh)=>{waiting.delete(k);if(!ready){if(waiting.size)return;ready=true;readUrl();return render()}if(changed){live();if(fresh&&admin)beep()}};
  const lost=e=>toast("تعذر قراءة البيانات: "+e.code);
@@ -414,11 +414,14 @@ async function doReset(){const code=pwFor,m=mk(code);if(!m)return toast("الم�
   const u=await mod.auth.createUserWithEmailAndPassword(au2,email,pw);uid=u.user.uid;
   try{await mod.auth.signOut(au2)}catch(e){}
  }catch(e){if(app2)try{await mod.app.deleteApp(app2)}catch(x){}if(btn)btn.disabled=false;
-  return toast(e.code=="auth/email-already-in-use"?"الإيميل ده مستخدم قبل كده، غيّره لإيميل تاني":e.code=="auth/weak-password"?"كلمة المرور ضعيفة":e.code=="auth/invalid-email"?"الإيميل غير صحيح":"تعذر إنشاء الحساب ("+e.code+")")}
+  return toast(e.code=="auth/email-already-in-use"?"الإيميل ده مستخدم قبل كده، غيّره لإيميل تاني":e.code=="auth/weak-password"?"كلمة المرور ضعيفة":e.code=="auth/invalid-email"?"الإيميل غير صحيح":"تعذر إنشاء الحساب ("+(e.code||e.message||"خطأ")+")")}
  try{await mod.app.deleteApp(app2)}catch(e){}
- try{await fb.updateDoc(dref("members",code),{uid,loginEmail:email,loginResetAt:Date.now()});
-  m.uid=uid;m.loginEmail=email;m.loginResetAt=Date.now();pwOut={name:m.name,code,email,pw,wa:m.wa};render();showResetDone()
- }catch(e){if(btn)btn.disabled=false;toast("الحساب اتعمل بس قاعدة البيانات رفضت حفظ الربط: "+(e.code||""))}}
+ const doc={...m,uid,loginEmail:email,loginResetAt:Date.now()};
+ let saved=false,err2="";
+ try{await fb.setDoc(dref("members",code),doc);saved=true}
+ catch(e){err2=e.code||e.message||"";try{await fb.updateDoc(dref("members",code),{uid,loginEmail:email,loginResetAt:Date.now()});saved=true}catch(e2){err2=(e2.code||e2.message||err2)}}
+ if(!saved){if(btn)btn.disabled=false;return toast("الحساب اتعمل بس قاعدة البيانات رفضت حفظ الربط: "+err2)}
+ m.uid=uid;m.loginEmail=email;m.loginResetAt=Date.now();pwOut={name:m.name,code,email,pw,wa:m.wa};render();showResetDone()}
 async function mailReset(){const email=(V("rzmail")||"").trim().toLowerCase();
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return toast("اكتب إيميل المسوق الحقيقي");
  try{await au.sendPasswordResetEmail(auth,email);toast("لو الإيميل ده مسجل عند المسوق هيوصله رابط يغيّر بيه كلمة المرور")}catch(e){toast("تعذر إرسال الرابط ("+e.code+")")}}

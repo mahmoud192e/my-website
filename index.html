@@ -28,7 +28,7 @@ body{font-size:17px}
 <div id="pop" class="fixed inset-0 bg-black/50 hidden z-20 p-6 overflow-auto" onclick="this.classList.add('hidden')"><div id="popt" class="bg-white text-gray-900 rounded-2xl p-6 max-w-sm mx-auto mt-24 text-center font-bold"></div></div>
 <button id="chat" onclick="go('support')" title="خدمة العملاء" class="fixed top-16 left-2 z-20 w-10 h-10 grid place-items-center rounded-full bg-[#6D28D9] text-white shadow-lg"><svg viewBox="0 0 24 24" class="w-5 h-5" fill="currentColor"><path d="M3 4h18v13H9l-6 4z"/></svg></button>
 <button id="burger" onclick="menuOpen=!menuOpen;render()" title="القائمة" class="fixed top-3 left-2 z-40 w-10 h-10 rounded-lg bg-[#2E1065] text-white text-2xl md:hidden">&#9776;</button>
-<div id="forgotModal" class="fixed inset-0 bg-black/60 hidden z-50 p-4 grid place-items-center" onclick="if(event.target===this)this.classList.add('hidden')"><div class="bg-white dark:bg-gray-800 rounded-2xl p-5 max-w-sm w-full space-y-4 text-center"><h3 class="text-lg font-extrabold">استعادة كلمة المرور</h3><p class="text-sm leading-7">تواصل مع الإدارة على واتساب برقمك المسجل وكود المسوق.</p><a id="forgotWa" href="#" target="_blank" rel="noopener" class="btn block">فتح واتساب الإدارة</a><button type="button" class="alt w-full" onclick="$('forgotModal').classList.add('hidden')">إغلاق</button></div></div>
+<div id="forgotModal" class="fixed inset-0 bg-black/60 hidden z-50 p-4 grid place-items-center" onclick="if(event.target===this)this.classList.add('hidden')"><div class="bg-white dark:bg-gray-800 rounded-2xl p-5 max-w-sm w-full space-y-4 text-center"><h3 class="text-lg font-extrabold">استعادة كلمة المرور</h3><p class="text-sm leading-7">تواصل مع الإدارة على واتساب برقمك المسجل وكود المسوق. الإدارة تقدر تعملك كلمة مرور جديدة من لوحة التحكم.</p><a id="forgotWa" href="#" target="_blank" rel="noopener" class="btn block">فتح واتساب الإدارة</a><button type="button" class="alt w-full" onclick="$('forgotModal').classList.add('hidden')">إغلاق</button></div></div>
 <div id="toast" class="fixed top-10 inset-x-4 mx-auto max-w-md bg-gray-900 text-white rounded-lg p-3 text-center hidden z-10"></div>
 <script>
 // ===== ضع مفاتيح مشروعك هنا =====
@@ -48,7 +48,7 @@ const cloudinary={cloudName:"ik4ktno4",uploadPreset:"my-videos"};
 const ADMIN_EMAIL="mahmoudbin1amer@gmail.com";
 let au,auth;
 const cloud=!!(firebaseConfig.apiKey&&firebaseConfig.projectId);
-let ready=!cloud, fb, fs, synced={};
+let ready=!cloud, fb, fs, synced={}, mod=null;
 const ADMIN_PASS="admin123", KEY="taagerDB2";
 const ST=["قيد المراجعة","تم التأكيد","جاري الشحن","تم التسليم","مرتجع"];
 const GOV={"القاهرة":50,"الجيزة":50,"الإسكندرية":55,"القليوبية":55,"الدقهلية":60,"الشرقية":60,"الغربية":60,"المنوفية":60,"البحيرة":60,"كفر الشيخ":60,"دمياط":60,"بورسعيد":60,"الإسماعيلية":60,"السويس":60,"الفيوم":70,"بني سويف":70,"المنيا":70,"أسيوط":75,"سوهاج":75,"قنا":80,"الأقصر":80,"أسوان":85,"البحر الأحمر":90,"مطروح":90,"الوادي الجديد":100,"شمال سيناء":100,"جنوب سيناء":100};
@@ -91,7 +91,7 @@ function live(){const keep=[...dirty].map(id=>[id,$(id)?.value,$(id)?.checked]),
 async function connect(){
  const base="https://www.gstatic.com/firebasejs/10.12.2/firebase-";
  const[a,f,x]=await Promise.all([import(base+"app.js"),import(base+"firestore.js"),import(base+"auth.js")]);
- fb=f;au=x;const app=a.initializeApp(firebaseConfig);fs=f.getFirestore(app);auth=x.getAuth(app);
+ fb=f;au=x;const app=a.initializeApp(firebaseConfig);fs=f.getFirestore(app);auth=x.getAuth(app);mod={app,auth:x};
  const waiting=new Set(["P","set","auth"]);let unsub=[],noSet=false;
  const got=(k,changed,fresh)=>{waiting.delete(k);if(!ready){if(waiting.size)return;ready=true;readUrl();return render()}if(changed){live();if(fresh&&admin)beep()}};
  const lost=e=>toast("تعذر قراءة البيانات: "+e.code);
@@ -386,6 +386,52 @@ function ask(text,title="تأكيد المحفظة"){return new Promise(done=>{c
  const b=d.querySelectorAll("button");b.forEach((x,i)=>x.onclick=()=>{d.remove();done(i===1)});document.body.append(d)})}
 async function delMember(code){const m=mk(code);if(!m)return;const bal=stats(code).bal;
  if(!await ask(m.name+" ("+code+")\nرصيده الحالي: "+bal+" ج\nأوردراته وسحوباته هتفضل محفوظة عندك.","حذف المسوق؟"))return;db.M=db.M.filter(x=>x.code!==code);dirty.clear();save();render();toast("تم الحذف. امسح حساب دخوله من Authentication")}
+// ===== إعادة تعيين كلمة مرور المسوق (من لوحة الأدمن) =====
+let pwFor="",pwOut=null,pwText="";
+const genPw=()=>{const c="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="";for(let i=0;i<8;i++)s+=c[Math.floor(Math.random()*c.length)];return s};
+const resetMail=code=>{const m=mk(code)||{};return "r"+digitsOnly(m.wa||"")+"."+String(Date.now()).slice(-5)+"@m.taager.app"};
+function openReset(code){const m=mk(code);if(!m)return toast("المسوق غير موجود");pwFor=code;pwOut=null;
+ $("popt").innerHTML=`<div class="text-right space-y-3"><b class="block text-lg">🔑 إعادة تعيين كلمة مرور ${esc(m.name)}</b>
+ <p class="text-sm font-normal">الكود: <b>${esc(code)}</b> · واتساب: ${esc(m.wa||"غير مسجل")}</p>
+ <label class="block text-sm font-normal">إيميل الدخول اللي هيدخل بيه المسوق
+  <input id="rzmail" class="in" type="email" value="${esc(m.loginEmail||resetMail(code))}"></label>
+ <label class="block text-sm font-normal">كلمة المرور الجديدة (تظهرلك هنا مرة واحدة)
+  <input id="rzpw" class="in" type="text" value="${esc(genPw())}"></label>
+ <p class="text-xs font-normal opacity-70">هيتعمل للمسوق حساب دخول جديد بنفس الكود، وأوردراته ومحفظته وسجله تفضل زي ما هي.</p>
+ <button id="rzgo" class="btn w-full" onclick="doReset()">إنشاء كلمة المرور</button>
+ <button class="alt w-full" onclick="mailReset()">📧 أو ابعتله رابط استعادة على إيميله الحقيقي</button>
+ <button class="alt w-full" onclick="$('pop').classList.add('hidden')">إغلاق</button></div>`;
+ $("pop").classList.remove("hidden")}
+async function doReset(){const code=pwFor,m=mk(code);if(!m)return toast("المسوق غير موجود");
+ const email=(V("rzmail")||"").toLowerCase(),pw=V("rzpw");
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return toast("اكتب إيميل صحيح للدخول");
+ if(pw.length<6)return toast("كلمة المرور 6 أحرف على الأقل");
+ if(!mod||!mod.app)return toast("انتظر تحميل الاتصال بالسحابة ثم أعد المحاولة");
+ const btn=$("rzgo");if(btn)btn.disabled=true;
+ let app2=null,uid="";
+ try{app2=mod.app.initializeApp(firebaseConfig,"reset"+Date.now());const au2=mod.auth.getAuth(app2);
+  try{await mod.auth.setPersistence(au2,mod.auth.inMemoryPersistence)}catch(e){}
+  const u=await mod.auth.createUserWithEmailAndPassword(au2,email,pw);uid=u.user.uid;
+  try{await mod.auth.signOut(au2)}catch(e){}
+ }catch(e){if(app2)try{await mod.app.deleteApp(app2)}catch(x){}if(btn)btn.disabled=false;
+  return toast(e.code=="auth/email-already-in-use"?"الإيميل ده مستخدم قبل كده، غيّره لإيميل تاني":e.code=="auth/weak-password"?"كلمة المرور ضعيفة":e.code=="auth/invalid-email"?"الإيميل غير صحيح":"تعذر إنشاء الحساب ("+e.code+")")}
+ try{await mod.app.deleteApp(app2)}catch(e){}
+ try{await fb.updateDoc(dref("members",code),{uid,loginEmail:email,loginResetAt:Date.now()});
+  m.uid=uid;m.loginEmail=email;m.loginResetAt=Date.now();pwOut={name:m.name,code,email,pw,wa:m.wa};render();showResetDone()
+ }catch(e){if(btn)btn.disabled=false;toast("الحساب اتعمل بس قاعدة البيانات رفضت حفظ الربط: "+(e.code||""))}}
+async function mailReset(){const email=(V("rzmail")||"").trim().toLowerCase();
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return toast("اكتب إيميل المسوق الحقيقي");
+ try{await au.sendPasswordResetEmail(auth,email);toast("لو الإيميل ده مسجل عند المسوق هيوصله رابط يغيّر بيه كلمة المرور")}catch(e){toast("تعذر إرسال الرابط ("+e.code+")")}}
+function showResetDone(){const o=pwOut;if(!o)return;
+ pwText="كلمة مرورك الجديدة على منصة تسويق برو:\nالكود: "+o.code+"\nالإيميل: "+o.email+"\nكلمة المرور: "+o.pw+"\nادخل من صفحة الدخول بالإيميل وكلمة المرور دي، وأوردراتك ومحفظتك وسجلك زي ما هي.";
+ $("popt").innerHTML=`<div class="text-right space-y-3"><b class="block text-lg">✅ كلمة المرور الجديدة جاهزة</b>
+ <p class="text-sm font-normal">ابعتللمسوق ${esc(o.name)} البيانات دي. مش هتظهر تاني بعد ما تقفل النافذة.</p>
+ <div class="rounded-xl bg-gray-100 p-3 text-sm space-y-1" style="text-align:left" dir="ltr"><div>${esc(o.email)}</div><div class="text-lg"><b>${esc(o.pw)}</b></div></div>
+ <button class="btn w-full" onclick="copy(pwText)">📋 نسخ البيانات للمسوق</button>
+ ${o.wa?`<a class="alt block w-full" target="_blank" rel="noopener" href="https://wa.me/2${esc(o.wa)}?text=${encodeURIComponent(pwText)}">📲 إرسال على واتساب المسوق</a>`:""}
+ <button class="alt w-full" onclick="$('pop').classList.add('hidden')">تم</button></div>`;
+ $("pop").classList.remove("hidden")}
+
 const views={
 kit:kitPage,
 track:()=>`<div class="card space-y-2"><b>📦 تتبع طلبك</b>${inp("tph","رقم موبايلك","tel",trackPh)}<button class="btn" onclick="trackPh=V('tph');dirty.clear();render()">بحث</button></div>${phoneOk(trackPh)?db.O.filter(o=>o.phone===trackPh).reverse().map(o=>`<div class="card space-y-1"><b>#${o.id} ${esc(prod(o.pid).n)}</b>${route(o.st)}</div>`).join("")||'<p class="card">لا يوجد طلب بهذا الرقم.</p>':""}`,
@@ -435,7 +481,7 @@ admin:()=>{if(!admin)return`<div class="card space-y-2">${inp("pw","كلمة م�
  </div>${sec("aff")}${paidBox()}${db.W.filter(w=>!w.paid).map(w=>`<div class="card">سحب ${w.amt} ج: ${esc(mk(w.code)?.name)} على ${esc(w.cash||mk(w.code)?.cash)}${stats(w.code).bal<0?' <b class="text-red-500">⚠️ المبلغ أكبر من رصيده</b>':""}<br><b>اسم المحفظة: ${esc(w.cashName||mk(w.code)?.cashName||"غير مسجل")}</b> <button class="btn" onclick="pay(${w.id})">تم الصرف</button></div>`).join("")}
  ${contestAdmin()}</div>${sec("set")}${cfgBox()}${shipBox()}
  <details class="card"><summary><b>القائمة السوداء</b></summary>${[...new Set(db.O.filter(o=>o.st==4).map(o=>o.phone))].map(p=>`<div>${esc(p)}</div>`).join("")||"فارغة"}</details>
- </div>${sec("aff")}<details class="card" open><summary><b>المسوقين</b></summary><input class="in" placeholder="بحث عن مسوق..." oninput="find(this)">${db.M.map(m=>`<div class="ord flex justify-between py-2 border-b" data-q="${esc(m.name+" "+m.code)}"><span>${m.off?"⚪":"🟢"} ${esc(m.name)} ${m.code}<small class="block opacity-70">${esc(m.gov||"")} ${esc(m.addr||"")}<br>${m.cashAt?"🔄 غيّر المحفظة "+new Date(m.cashAt).toLocaleDateString("ar-EG")+"<br>":""}كاش: ${esc(m.cash)} (${esc(m.cashName||"الاسم غير مسجل")})${m.hold?"<br>⛔ الرصيد معلق":""}${m.off?"<br>⛔ الحساب معلق":""}</small></span><span><a class="alt" target="_blank" href="https://wa.me/2${esc(m.wa)}">واتساب</a> <button class="alt" onclick="setRef('${m.code}')">حفظ الإحالة</button> <input id="rf${m.code}" type="number" min="0" class="in !w-24" placeholder="إحالة ج" value="${m.refAmt??''}"> <button class="alt" onclick="toggleFlag('${m.code}','hold')">${m.hold?"فك تعليق الرصيد":"تعليق الرصيد"}</button> <button class="alt" onclick="toggleFlag('${m.code}','off')">${m.off?"تفعيل الحساب":"تعليق المسوق"}</button> <button class="rounded-xl bg-red-600 text-white font-bold px-3 py-1.5 text-sm" onclick="delMember('${m.code}')">حذف المسوق</button></span></div>`).join("")}${inp("bc","كود المسوق")}${inp("ba","مبلغ المكافأة","number")}${inp("bn","سبب المكافأة (يظهر للمسوق)")}<button class="btn" onclick="bonus()">إضافة مكافأة</button></details>
+ </div>${sec("aff")}<details class="card" open><summary><b>المسوقين</b></summary><input class="in" placeholder="بحث عن مسوق..." oninput="find(this)">${db.M.map(m=>`<div class="ord flex justify-between py-2 border-b" data-q="${esc(m.name+" "+m.code)}"><span>${m.off?"⚪":"🟢"} ${esc(m.name)} ${m.code}<small class="block opacity-70">${esc(m.gov||"")} ${esc(m.addr||"")}<br>${m.cashAt?"🔄 غيّر المحفظة "+new Date(m.cashAt).toLocaleDateString("ar-EG")+"<br>":""}كاش: ${esc(m.cash)} (${esc(m.cashName||"الاسم غير مسجل")})${m.hold?"<br>⛔ الرصيد معلق":""}${m.off?"<br>⛔ الحساب معلق":""}${m.loginEmail?"<br>🔑 دخوله بالإيميل: "+esc(m.loginEmail):""}</small></span><span><a class="alt" target="_blank" href="https://wa.me/2${esc(m.wa)}">واتساب</a> <button class="alt" onclick="setRef('${m.code}')">حفظ الإحالة</button> <input id="rf${m.code}" type="number" min="0" class="in !w-24" placeholder="إحالة ج" value="${m.refAmt??''}"> <button class="alt" onclick="toggleFlag('${m.code}','hold')">${m.hold?"فك تعليق الرصيد":"تعليق الرصيد"}</button> <button class="alt" onclick="toggleFlag('${m.code}','off')">${m.off?"تفعيل الحساب":"تعليق المسوق"}</button> <button class="rounded-xl bg-red-600 text-white font-bold px-3 py-1.5 text-sm" onclick="openReset('${m.code}')">🔑 كلمة المرور</button> <button class="rounded-xl bg-red-600 text-white font-bold px-3 py-1.5 text-sm" onclick="delMember('${m.code}')">حذف المسوق</button></span></div>`).join("")}${inp("bc","كود المسوق")}${inp("ba","مبلغ المكافأة","number")}${inp("bn","سبب المكافأة (يظهر للمسوق)")}<button class="btn" onclick="bonus()">إضافة مكافأة</button></details>
  </div>${sec("kit")}${kitAdmin()}</div>${sec("prod")}<details id="addbox" class="card space-y-2"><summary class="btn">➕ إضافة منتج جديد</summary>${inp("pn","اسم المنتج")}${inp("pp","سعر البيع","number")}${inp("pmax","أقصى سعر للمسوق (اختياري)","number")}${inp("pf","عمولة تاجر الكاملة","number")}${inp("pa","عمولة المسوق","number")}${inp("ps","المخزون","number")}${inp("pw2","رابط محتوى الواتساب","url")}${picker("pimg","image")}${inp("pimg","رابط صورة المنتج","url")}${picker("pvid","video")}${inp("pvid","رابط فيديو AI (Drive أو واتساب)","url")}${area("pcopy")}${moreBox("pimgs")}${kitFields(k=>"p"+k)}${inp("pcat","التصنيف")}${tierSel("ptier")}${pinBox("ppin")}<button class="btn" onclick="addProduct()">إضافة</button></details>${editProducts()}</div>${sec("ord")}
  <select class="in" onchange="filter=this.value;render()">${opts([["all","كل الأوردرات"],["new","المعلقة فقط (وضع التركيز)"],["dup","المكررة"],...ST.map((t,i)=>[String(i),t])],filter)}</select>
  <div class="grid grid-cols-2 gap-2"><select class="in" onchange="ordM=this.value;render()">${opts([["","كل المسوقين"],...db.M.map(m=>[m.code,m.name+" · "+m.code])],ordM)}</select><select class="in" onchange="ordG=this.value;render()">${opts([["","كل المحافظات"],...[...new Set(db.O.map(o=>o.gov).filter(Boolean))].map(g=>[g,g])],ordG)}</select></div>

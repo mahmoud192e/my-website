@@ -18,17 +18,17 @@ body{font-size:17px}
 .card{border-radius:20px}.btn,.in{min-height:48px}.alt{min-height:40px}
 </style>
 </head>
-<body class="bg-[#FAF9FF] dark:bg-gray-900 text-[#111827]  dark:text-gray-100 pb-24">
-<div id="bar" hidden class="bg-[#F5F3FF] text-[#111827] border-b border-violet-200 overflow-hidden py-1"><marquee direction="right" id="ticker"></marquee></div>
+<body class="bg-[#FAF9FF] dark:bg-gray-900 text-[#111827]  dark:text-gray-100 pb-36">
+<div id="bar" hidden class="bg-[#F5F3FF] text-[#111827] border-b border-violet-200 overflow-hidden py-1 pl-14 md:pl-0"><marquee direction="right" id="ticker"></marquee></div>
 <header id="top" class="pl-12 md:pl-0"></header>
 <main id="app" class="max-w-5xl mx-auto p-3 space-y-3"></main>
 <nav id="nav"></nav>
 <div id="tabbar" style="display:none" class="fixed bottom-0 inset-x-0 z-20 bg-white dark:bg-gray-800 border-t flex justify-around py-1 md:hidden"></div>
 <a id="wa" target="_blank" class="fixed bottom-20 left-3 rounded-full bg-[#10B981] text-white font-bold px-4 py-3 shadow-lg hidden">واتساب الإدارة</a>
 <div id="pop" class="fixed inset-0 bg-black/50 hidden z-20 p-6 overflow-auto" onclick="this.classList.add('hidden')"><div id="popt" class="bg-white text-gray-900 rounded-2xl p-6 max-w-sm mx-auto mt-24 text-center font-bold"></div></div>
-<button id="chat" onclick="go('support')" title="خدمة العملاء" class="fixed top-16 left-2 z-20 w-10 h-10 grid place-items-center rounded-full bg-[#6D28D9] text-white shadow-lg"><svg viewBox="0 0 24 24" class="w-5 h-5" fill="currentColor"><path d="M3 4h18v13H9l-6 4z"/></svg></button>
+<button id="chat" onclick="chatClick()" title="خدمة العملاء" class="fixed bottom-20 right-3 z-20 w-11 h-11 grid place-items-center rounded-full bg-[#6D28D9] text-white shadow-lg"><svg viewBox="0 0 24 24" class="w-5 h-5" fill="currentColor"><path d="M3 4h18v13H9l-6 4z"/></svg></button>
 <button id="burger" onclick="menuOpen=!menuOpen;render()" title="القائمة" class="fixed top-3 left-2 z-40 w-10 h-10 rounded-lg bg-[#2E1065] text-white text-2xl md:hidden">&#9776;</button>
-<div id="forgotModal" class="fixed inset-0 bg-black/60 hidden z-50 p-4 grid place-items-center" onclick="if(event.target===this)this.classList.add('hidden')"><div class="bg-white dark:bg-gray-800 rounded-2xl p-5 max-w-sm w-full space-y-4 text-center"><h3 class="text-lg font-extrabold">استعادة كلمة المرور</h3><p class="text-sm leading-7">تواصل مع الإدارة على واتساب برقمك المسجل وكود المسوق. الإدارة تقدر تعملك كلمة مرور جديدة من لوحة التحكم.</p><a id="forgotWa" href="#" target="_blank" rel="noopener" class="btn block">فتح واتساب الإدارة</a><button type="button" class="alt w-full" onclick="$('forgotModal').classList.add('hidden')">إغلاق</button></div></div>
+<div id="forgotModal" class="fixed inset-0 bg-black/60 hidden z-50 p-4 grid place-items-center" onclick="if(event.target===this)this.classList.add('hidden')"><div class="bg-white dark:bg-gray-800 rounded-2xl p-5 max-w-sm w-full space-y-3 text-center"><h3 class="text-lg font-extrabold">استعادة كلمة المرور</h3><p class="text-sm leading-7">اكتب إيميلك المسجل وهنبعتلك رابط تغيير كلمة المرور. ولو الإيميل مش معاك، كلم الإدارة على واتساب برقمك المسجل وكود المسوق.</p><label class="block text-sm text-right">الإيميل المسجل<input id="femail" type="email" class="in" dir="ltr"></label><button type="button" class="btn block w-full" onclick="sendReset()">ابعت رابط الاستعادة</button><a id="forgotWa" href="#" target="_blank" rel="noopener" class="alt block w-full">فتح واتساب الإدارة</a><button type="button" class="alt w-full" onclick="$('forgotModal').classList.add('hidden')">إغلاق</button></div></div>
 <div id="toast" class="fixed top-10 inset-x-4 mx-auto max-w-md bg-gray-900 text-white rounded-lg p-3 text-center hidden z-10"></div>
 <script>
 // ===== ضع مفاتيح مشروعك هنا =====
@@ -129,6 +129,7 @@ const active=c=>{const d=new Date().setHours(0,0,0,0);return(db.A||[]).filter(a=
 function toast(t){const e=$("toast");e.textContent=t;e.classList.remove("hidden");clearTimeout(e.t);e.t=setTimeout(()=>e.classList.add("hidden"),3500)}
 function copy(t){const done=()=>toast("تم النسخ");const old=()=>{const a=document.createElement("textarea");a.value=t;document.body.append(a);a.select();document.execCommand("copy");a.remove();done()};navigator.clipboard?navigator.clipboard.writeText(t).then(done,old):old()}
 function go(v){menuOpen=false;dirty.clear();view=v;render();scrollTo(0,0)}
+function chatClick(){if(!landing)return go("support");const n=cfg().wa;if(!n)return toast("خدمة العملاء غير متاحة الآن");location.href="https://wa.me/2"+n+"?text="+encodeURIComponent("عايز أستفسر عن طلب")}
 const inp=(id,l,type="text",val="")=>`<label class="block text-sm">${l}<input id="${id}" type="${type}" class="in" value="${esc(val)}"></label>`;
 const opts=(a,sel)=>a.map(([v,t])=>`<option value="${esc(v)}" ${v==sel?"selected":""}>${esc(t)}</option>`).join("");
 
@@ -195,8 +196,11 @@ async function register(){
 }
 const mail=p=>p.includes("@")?p.trim().toLowerCase():digitsOnly(p)+"@m.taager.app";
 const passInp=(id,l)=>`<label class="block text-sm">${l}<span class="relative block"><input id="${id}" type="password" class="in pl-12"><button type="button" title="إظهار أو إخفاء" onclick="const f=$('${id}');f.type=f.type=='password'?'text':'password'" class="absolute left-2 top-2">👁️</button></span></label>`;
-async function openForgot(){const v=V("lc");if(v.includes("@")){try{await au.sendPasswordResetEmail(auth,v);toast("لو الإيميل مسجل هيوصلك رابط تغيير كلمة المرور")}catch(e){toast("تعذر الإرسال، راجع الإيميل")}return}
- const n=cfg().wa;if(!n)return toast("رقم واتساب الإدارة غير مضبوط");$("forgotWa").href="https://wa.me/2"+n+"?text="+encodeURIComponent("محتاج أستعيد كلمة المرور. رقمي: ");$("forgotModal").classList.remove("hidden")}
+async function openForgot(){const v=($("lc")?.value||"").trim();if(v.includes("@"))return sendReset(v);
+ const n=cfg().wa,a=$("forgotWa");if(n){a.href="https://wa.me/2"+n+"?text="+encodeURIComponent("محتاج أستعيد كلمة المرور. رقمي: ");a.classList.remove("hidden")}else a.classList.add("hidden");
+ const f=$("femail");if(f)f.value="";$("forgotModal").classList.remove("hidden")}
+async function sendReset(m){const em=String(m||$("femail")?.value||"").trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return toast("اكتب إيميل صحيح أول");if(!au||!auth)return toast("الاتصال لسه بيجهز، جرّب بعد لحظة");
+ try{await au.sendPasswordResetEmail(auth,em);$("forgotModal").classList.add("hidden");toast("بعتنالك رابط تغيير كلمة المرور على "+em+"، راجع الوارد والسبام")}catch(e){toast(e.code=="auth/too-many-requests"?"محاولات كثيرة، انتظر شوية وجرّب تاني":"تعذر الإرسال، راجع الإيميل وجرّب تاني")}}
 const authErrorText=c=>({"auth/invalid-credential":"الحساب موجود وكلمة المرور غير صحيحة","auth/weak-password":"كلمة المرور ضعيفة","auth/invalid-email":"الإيميل غير صحيح","auth/network-request-failed":"الإنترنت غير مستقر، أعد المحاولة","auth/too-many-requests":"محاولات كثيرة، انتظر قليلاً","permission-denied":"قاعدة البيانات رفضت الحفظ، راجع القواعد"}[c]||"تعذر التسجيل ("+c+")");
 async function login(){if(cloud){try{await au.signInWithEmailAndPassword(auth,mail(V("lc")),V("lp"));dirty.clear();go("dash")}catch(e){toast("بيانات الدخول غلط")}return}const m=mk(V("lc").toUpperCase());if(!m)return toast("الكود غير موجود");if(m.off)return toast("الحساب موقوف، تواصل مع الإدارة");me=m.code;remember();act(me);render()}
 async function withdraw(){if(blocked(me))return toast("رصيدك معلق حالياً، تواصل مع خدمة العملاء");const s=stats(me);if(s.bal<50)return toast("الحد الأدنى للسحب 50 ج");const m=mk(me);if(!m.cashName){dtab="me";render();return toast("أضف اسم صاحب المحفظة أولاً")}
@@ -583,3 +587,4 @@ if(cloud){render();connect().catch(()=>toast("تعذر الاتصال بـ Fireb
 </script>
 </body>
 </html>
+

@@ -19,7 +19,7 @@ body{font-size:17px}
 </style>
 </head>
 <body class="bg-[#FAF9FF] dark:bg-gray-900 text-[#111827]  dark:text-gray-100 pb-36">
-<div id="bar" hidden class="bg-[#F5F3FF] text-[#111827] border-b border-violet-200 overflow-hidden py-1 pl-14 md:pl-0"><marquee direction="right" id="ticker"></marquee></div>
+<div id="bar" hidden class="bg-[#4C1D95] text-white border-b border-[#2E1065] overflow-hidden"><div class="pl-14 pr-2 md:pl-2 py-1.5"><marquee id="ticker" direction="right" scrollamount="5" class="block w-full whitespace-nowrap text-[16px] font-extrabold leading-8"></marquee></div></div>
 <header id="top" class="pl-12 md:pl-0"></header>
 <main id="app" class="max-w-5xl mx-auto p-3 space-y-3"></main>
 <nav id="nav"></nav>
@@ -573,7 +573,7 @@ function render(){ Object.assign(GOV,db.set.gov||{});
  if(!ready){$("app").innerHTML='<p class="card text-center">جاري تحميل البيانات…</p>';return}
  const c=db.set.contest,ad=(db.set.ticker||"").startsWith("شحن لكل المحافظات. أكد")?"":db.set.ticker;
  const news1=[c?.on&&Date.now()<c.end?"🏆 "+c.title+": جائزة "+c.prize+" ج":"",ad].filter(Boolean).join("  •  ");
- $("ticker").textContent=news1;$("bar").hidden=!news1||!!landing;
+ $("ticker").textContent=news1?"📣 "+news1:"";$("bar").hidden=!news1.trim()||!!landing;
  $("app").innerHTML=landing?orderForm():views[view]();
  shell(); tabbar(); notify();
  $("chat").hidden=view=="support"||view=="admin";
@@ -587,4 +587,5 @@ if(cloud){render();connect().catch(()=>toast("تعذر الاتصال بـ Fireb
 </script>
 </body>
 </html>
+
 

@@ -544,7 +544,7 @@ admin:()=>{if(!admin)return`<div class="card space-y-2">${inp("pw","كلمة م�
  ${contestAdmin()}</div>${sec("set")}${cfgBox()}${shipBox()}
  <details class="card"><summary><b>القائمة السوداء</b></summary>${[...new Set(db.O.filter(o=>o.st==4).map(o=>o.phone))].map(p=>`<div>${esc(p)}</div>`).join("")||"فارغة"}</details>
  </div>${sec("aff")}<details class="card" open><summary><b>المسوقين</b></summary><input class="in" placeholder="بحث عن مسوق..." oninput="find(this)">${db.M.map(m=>`<div class="ord flex justify-between py-2 border-b" data-q="${esc(m.name+" "+m.code)}"><span>${m.off?"⚪":"🟢"} ${esc(m.name)} ${m.code}<small class="block opacity-70">${esc(m.gov||"")} ${esc(m.addr||"")}<br>${m.cashAt?"🔄 غيّر المحفظة "+new Date(m.cashAt).toLocaleDateString("ar-EG")+"<br>":""}كاش: ${esc(m.cash)} (${esc(m.cashName||"الاسم غير مسجل")})${m.hold?"<br>⛔ الرصيد معلق":""}${m.off?"<br>⛔ الحساب معلق":""}${(m.loginEmail||m.email)?"<br>📧 "+(m.loginEmail?"دخوله بالإيميل: ":"")+esc(m.loginEmail||m.email):""}</small></span><span>${m.wa?'<a class="alt" target="_blank" href="https://wa.me/2'+esc(m.wa)+'">واتساب</a> ':''}<button class="alt" onclick="setRef('${m.code}')">حفظ الإحالة</button> <input id="rf${m.code}" type="number" min="0" class="in !w-24" placeholder="إحالة ج" value="${m.refAmt??''}"> <button class="alt" onclick="toggleFlag('${m.code}','hold')">${m.hold?"فك تعليق الرصيد":"تعليق الرصيد"}</button> <button class="alt" onclick="toggleFlag('${m.code}','off')">${m.off?"تفعيل الحساب":"تعليق المسوق"}</button> <button class="rounded-xl bg-red-600 text-white font-bold px-3 py-1.5 text-sm" onclick="openReset('${m.code}')">🔑 كلمة المرور</button> <button class="rounded-xl bg-red-600 text-white font-bold px-3 py-1.5 text-sm" onclick="delMember('${m.code}')">حذف المسوق</button></span></div>`).join("")}${inp("bc","كود المسوق")}${inp("ba","مبلغ المكافأة","number")}${inp("bn","سبب المكافأة (يظهر للمسوق)")}<button class="btn" onclick="bonus()">إضافة مكافأة</button></details>
- </div>${sec("kit")}${kitAdmin()}</div>${sec("prod")}<details id="addbox" class="card space-y-2"><summary class="btn">➕ إضافة منتج جديد</summary>${inp("pn","اسم المنتج")}${inp("pp","سعر البيع","number")}${inp("pmax","أقصى سعر للمسوق (اختياري)","number")}${inp("pf","عمولة تاجر الكاملة","number")}${inp("pa","عمولة المسوق","number")}${inp("ps","المخزون","number")}${inp("pw2","رابط محتوى الواتساب","url")}${picker("pimg","image")}${inp("pimg","رابط صورة المنتج","url")}${picker("pvid","video")}${inp("pvid","رابط فيديو AI (Drive أو واتساب)","url")}${area("pcopy")}${moreBox("pimgs")}${kitFields(k=>"p"+k)}${inp("pcat","التصنيف")}${tierSel("ptier")}${pinBox("ppin")}<button class="btn" onclick="addProduct()">إضافة</button></details>${editProducts()}</div>${sec("ord")}
+ </div>${sec("kit")}${kitAdmin()}</div>${sec("prod")}${importBox()}<details id="addbox" class="card space-y-2"><summary class="btn">➕ إضافة منتج جديد</summary>${inp("pn","اسم المنتج")}${inp("pp","سعر البيع","number")}${inp("pmax","أقصى سعر للمسوق (اختياري)","number")}${inp("pf","عمولة تاجر الكاملة","number")}${inp("pa","عمولة المسوق","number")}${inp("ps","المخزون","number")}${inp("pw2","رابط محتوى الواتساب","url")}${picker("pimg","image")}${inp("pimg","رابط صورة المنتج","url")}${picker("pvid","video")}${inp("pvid","رابط فيديو AI (Drive أو واتساب)","url")}${area("pcopy")}${moreBox("pimgs")}${kitFields(k=>"p"+k)}${inp("pcat","التصنيف")}${tierSel("ptier")}${pinBox("ppin")}<button class="btn" onclick="addProduct()">إضافة</button></details>${editProducts()}</div>${sec("ord")}
  <select class="in" onchange="filter=this.value;render()">${opts([["all","كل الأوردرات"],["new","المعلقة فقط (وضع التركيز)"],["dup","المكررة"],...ST.map((t,i)=>[String(i),t])],filter)}</select>
  <div class="grid grid-cols-2 gap-2"><select class="in" onchange="ordM=this.value;render()">${opts([["","كل المسوقين"],...db.M.map(m=>[m.code,m.name+" · "+m.code])],ordM)}</select><select class="in" onchange="ordG=this.value;render()">${opts([["","كل المحافظات"],...[...new Set(db.O.map(o=>o.gov).filter(Boolean))].map(g=>[g,g])],ordG)}</select></div>
  <input class="in" placeholder="ابحث بالاسم أو الهاتف أو كود المسوق" oninput="find(this)">
@@ -560,6 +560,176 @@ function update(id){const o=db.O.find(o=>o.id==id),st=+V("s"+id);if(st==4&&!V("r
 function deliver(id){if(!sure("d"+id))return;const o=db.O.find(o=>o.id==id);o.st=3;o.stAt=Date.now();o.track=V("k"+id)||o.track;weekly(o.code);save();render();toast("نزلت "+o.aff*o.qty+" ج في رصيد "+o.code)}
 function smart(id){const o=db.O.find(o=>o.id==id);copy(`كود المسوق: ${o.code}\nالاسم: ${o.name}\nالهاتف: ${o.phone}\nبديل: ${o.alt}\nالمحافظة: ${o.gov}\nالعنوان: ${o.addr}\nالمنتج: ${prod(o.pid).n}\nالكمية: ${o.qty}\nسعر بيع القطعة: ${o.price}\nالإجمالي مع الشحن: ${o.price*o.qty+o.ship}\nملاحظات: ${o.note}`)}
 function bonus(){const code=V("bc").toUpperCase(),amt=+V("ba");if(!mk(code)||!(amt>0))return toast("تأكد من الكود والمبلغ");db.B.push({code,amt,time:Date.now(),note:V("bn")});save();render();toast("تمت إضافة المكافأة")}
+// ===== استيراد من صفقة (Safka) =====
+// المصدر الافتراضي: ملف products.json اللي بيحدّثه GitHub Actions (المفتاح في Secrets، مش في الصفحة).
+// اختياري: لو في رابط بروكسي Apps Script محفوظ في الإعدادات، بيجيب لايف من صفقة.
+const SAFKA_PROXY="";
+const IMP={mode:"file",st:"",pinging:false,busy:false,saving:false,all:null,items:[],per:20,total:0,pages:1,page:1,q:"",sel:{},ed:{},results:[],msg:"",err:"",stamp:"",pct:75};
+function safkaUrl(){const u=(db.set&&db.set.safkaProxy)||SAFKA_PROXY;return String(u||"").trim()}
+let __sjp=0;
+function safkaJsonp(url,params){
+ return new Promise((res,rej)=>{
+  const name="__safkaCb"+(++__sjp),s=document.createElement("script"),u=new URL(url);
+  for(const k in params)if(params[k]!==undefined&&params[k]!==null&&params[k]!=="")u.searchParams.set(k,params[k]);
+  u.searchParams.set("callback",name);
+  let done=false;
+  const fin=()=>{if(done)return false;done=true;clearTimeout(t);try{delete window[name]}catch(e){}s.remove();return true};
+  const t=setTimeout(()=>{if(fin())rej(new Error("البروكسي مش بيرد (مهلة 30 ثانية)"))},30000);
+  window[name]=d=>{if(fin())res(d)};
+  s.onerror=()=>{if(fin())rej(new Error("مش لاقي البروكسي — راجع الرابط"))};
+  s.src=u.toString();document.head.appendChild(s);
+ });
+}
+async function safkaLoadFile(){
+ const r=await fetch("products.json?t="+Date.now(),{cache:"no-store"});
+ if(!r.ok)throw new Error("لسه مفيش ملف منتجات. زوّد مفتاح صفقة في GitHub (Settings ← Secrets ← SAFKA_KEY) وشغّل الـ workflow مرة واحدة.");
+ const d=await r.json();
+ if(!d||!d.items)throw new Error("ملف المنتجات مش مظبوط");
+ return d;
+}
+function impPage(list){
+ IMP.per=IMP.per||20;
+ IMP.pages=Math.max(1,Math.ceil(list.length/IMP.per));
+ IMP.page=Math.min(Math.max(1,IMP.page),IMP.pages);
+ IMP.items=list.slice((IMP.page-1)*IMP.per,IMP.page*IMP.per).map(it=>Object.assign({},it,{parsed:safkaParse(it)}));
+}
+async function safkaStatus(){
+ if(IMP.pinging)return;
+ IMP.pinging=true;IMP.st="check";IMP.err="";render();
+ try{
+  if(!safkaUrl()){
+   const d=await safkaLoadFile();
+   IMP.mode="file";IMP.all=d.items||[];IMP.stamp=d.updated||"";IMP.total=IMP.all.length;IMP.page=1;
+   impPage(IMP.all);IMP.st="ready";
+  }else{
+   const d=await safkaJsonp(safkaUrl(),{action:"status"});
+   if(d&&d.hasKey){IMP.mode="proxy";IMP.st="ready"}else{IMP.mode="proxy";IMP.st="nokey";if(d&&d.error)IMP.msg=String(d.error)}
+  }
+ }catch(e){IMP.st="error";IMP.err=e.message}
+ IMP.pinging=false;render();
+ if(IMP.st==="ready"&&IMP.mode==="proxy"&&!IMP.items.length)safkaFetch(1);
+}
+async function safkaFetch(page){
+ if(IMP.busy)return;
+ IMP.busy=true;render();
+ try{
+  if(!safkaUrl()){
+   const d=await safkaLoadFile();
+   IMP.mode="file";IMP.all=d.items||[];IMP.stamp=d.updated||"";
+   const q=(IMP.q||"").trim().toLowerCase();
+   const list=q?IMP.all.filter(it=>String(it.name||"").toLowerCase().includes(q)||String(it.barcode||"").toLowerCase().includes(q)):IMP.all;
+   IMP.total=IMP.all.length;IMP.page=page||1;impPage(list);
+   IMP.sel={};IMP.ed={};IMP.results=[];IMP.busy=false;IMP.st="ready";IMP.err="";render();
+   toast("جبت "+list.length+" منتج من صفقة");
+   return;
+  }
+  const d=await safkaJsonp(safkaUrl(),{action:"products",page:page||1,size:24,query:(IMP.q||"").trim()});
+  if(!d||!d.ok)throw new Error((d&&d.error)||"رد غير مفهوم من البروكسي");
+  IMP.mode="proxy";IMP.all=null;
+  IMP.items=(d.items||[]).map(it=>Object.assign({},it,{parsed:safkaParse(it)}));
+  IMP.total=d.total||0;IMP.pages=d.pages||1;IMP.page=d.page||page||1;
+  IMP.sel={};IMP.ed={};IMP.results=[];IMP.busy=false;IMP.err="";IMP.st="ready";render();
+  toast("جبت "+IMP.items.length+" منتج من صفقة");
+ }catch(e){
+  IMP.busy=false;
+  if(/\b401\b|403/.test(e.message)){IMP.st="nokey";IMP.msg=e.message}else{IMP.st="error";IMP.err=e.message}
+  render();toast(e.message);
+ }
+}
+function safkaSaveKey(){
+ const k=($("skk")?.value||"").trim();
+ if(k.length<8)return toast("المفتاح قصير — الصق المفتاح كله");
+ IMP.saving=true;IMP.msg="";render();
+ fetch(safkaUrl(),{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"setkey",key:k})})
+  .then(()=>safkaJsonp(safkaUrl(),{action:"status"}))
+  .then(d=>{if(!d||!d.hasKey)throw new Error("المفتاح موصلش للبروكسي، جرّب تاني");
+    IMP.saving=false;IMP.st="ready";IMP.msg="";render();toast("✅ المفتاح اتحفظ");safkaFetch(1)})
+  .catch(e=>{IMP.saving=false;IMP.msg=e.message;render();toast(e.message)});
+}
+function impSet(id,k,v){IMP.ed[id]=IMP.ed[id]||{};IMP.ed[id][k]=v}
+function impCount(){return (IMP.items||[]).filter(it=>IMP.sel[it.id]&&!safkaDup(it)).length}
+function impSel(id,on){IMP.sel[id]=!!on;const c=$("impcnt");if(c)c.textContent=impCount()}
+function impAll(on){for(const it of IMP.items||[])if(!safkaDup(it))IMP.sel[it.id]=on;render()}
+function impNum(v){return +(String(v==null?"":v).replace(/[^\d.]/g,""))||0}
+function safkaDup(it){return (db.P||[]).some(p=>p&&(p.safkaId===it.id||String(p.n||"").trim()===String(it.name||"").trim()))}
+function safkaParse(it){
+ const out={price:0,comm:0},note=String((it&&it.note)||"");
+ if(note){
+  const pr=note.match(/(?:سعر|سعر البيع)[^\d]{0,14}([\d.,]+)/),co=note.match(/عمول[^\d]{0,14}([\d.,]+)/);
+  if(pr)out.price=impNum(pr[1]);
+  if(co)out.comm=impNum(co[1]);
+  if(!out.price||!out.comm){const ns=(note.match(/[\d.,]+/g)||[]).map(impNum);if(!out.price&&ns[0])out.price=ns[0];if(!out.comm&&ns[1])out.comm=ns[1]}
+ }
+ if((!out.price||!out.comm)&&it&&it.props)for(const p of it.props){const k=impNum(p.k),v=impNum(p.v);if(k>0&&v>0&&k>=v){if(!out.price)out.price=k;if(!out.comm)out.comm=v;break}}
+ if(!out.price)out.price=impNum(it&&it.sale_price);
+ return out;
+}
+function safkaProduct(it,price,comm,pct){
+ const imgs=((it.images&&it.images.length?it.images:[it.image])||[]).filter(Boolean).slice(0,8);
+ const aff=Math.max(1,Math.min(comm,Math.round(comm*pct/100)));
+ const obj=(it.faqs&&it.faqs.length)?it.faqs.filter(f=>f&&f.q).map(f=>"«"+f.q+"»: "+f.a).join("\n"):"لا توجد ردود جاهزة بعد.";
+ return {max:0,id:Date.now()+Math.floor(Math.random()*9e4),n:it.name,price,full:comm,aff,stock:0,wa:"",img:it.image||imgs[0]||"",video:"",copy:it.description||"",tier:"",cat:"صفقة",imgs,videos:[],titles:[],tags:"",pin:false,obj,createdAt:Date.now(),safkaId:it.id,safkaNote:it.note||"",safkaMedia:it.media_url||"",safkaBarcode:it.barcode||"",src:"safka"};
+}
+function safkaImport(){
+ const picked=(IMP.items||[]).filter(it=>IMP.sel[it.id]&&!safkaDup(it));
+ if(!picked.length)return toast("اختار منتج واحد على الأقل");
+ const pct=Math.max(1,Math.min(100,+IMP.pct||75)),res=[];let ok=0,skip=0;
+ for(const it of picked){
+  const e=IMP.ed[it.id]||{};
+  const price=+(e.price!==undefined&&e.price!==""?e.price:it.parsed.price)||0;
+  const comm=+(e.comm!==undefined&&e.comm!==""?e.comm:it.parsed.comm)||0;
+  if(!(price>0)){res.push(["⚠️",it.name,"مفيش سعر بيع — اكتبه"]);continue}
+  if(!(comm>0)){res.push(["⚠️",it.name,"مفيش عمولة — اكتبها"]);continue}
+  if(safkaDup(it)){res.push(["⏭️",it.name,"موجود عندك بالفعل — مالمستوش"]);skip++;continue}
+  const p=safkaProduct(it,price,comm,pct);
+  db.P.push(p);notice("new",p);ok++;
+  res.push(["✅",it.name,"اتضاف: سعر "+price+" ج · عمولة المسوق "+p.aff+" ج"]);
+ }
+ IMP.results=res;
+ if(ok){save();toast("تم استيراد "+ok+" منتج")}else toast(skip?"مفيش جديد — كله موجود":"مفيش حاجة اتضافت");
+ render();
+}
+function impList(){
+ const items=IMP.items||[];
+ if(!items.length)return`<p class="text-sm">مفيش منتجات ${IMP.q?"بالاسم ده":"في الصفحة دي"}.</p>`;
+ return`<div class="space-y-2">${items.map(it=>{
+  const e=IMP.ed[it.id]||{},pa=it.parsed||{price:0,comm:0},dup=safkaDup(it);
+  return`<div class="border rounded-xl p-2 space-y-1 ${dup?"opacity-60":""}">
+   <label class="flex gap-2 items-start"><input type="checkbox" ${IMP.sel[it.id]?"checked":""} ${dup?"disabled":""} onchange="impSel('${it.id}',this.checked)">
+    <span class="flex-1 text-sm"><b>${esc(it.name)}</b>${dup?` <small class="text-red-600">موجود عندك</small>`:""}
+     ${it.image?`<img src="${esc(it.image)}" class="w-16 h-16 object-cover rounded-lg mt-1" loading="lazy" alt="">`:""}
+     <small class="block opacity-70">سعر صفقة الأساسي: ${esc(String(it.sale_price||"؟"))} ج${it.note?" · 📝 "+esc(it.note):""}</small>
+    </span></label>
+   <div class="grid grid-cols-2 gap-2"><label class="text-xs">سعر البيع للعميل<input class="in" type="number" inputmode="numeric" value="${esc(String(e.price!==undefined?e.price:pa.price))}" oninput="impSet('${it.id}','price',this.value)"></label>
+    <label class="text-xs">عمولتك من صفقة<input class="in" type="number" inputmode="numeric" value="${esc(String(e.comm!==undefined?e.comm:pa.comm))}" oninput="impSet('${it.id}','comm',this.value)"></label></div>
+  </div>`}).join("")}</div>
+  <div class="flex flex-wrap gap-2"><button class="alt" onclick="impAll(true)">تحديد الكل</button><button class="alt" onclick="impAll(false)">إلغاء التحديد</button></div>
+  <button class="btn" onclick="safkaImport()">⬇️ استيراد المحدد (<span id="impcnt">${impCount()}</span>)</button>
+  <div class="flex flex-wrap gap-2">${IMP.page>1?`<button class="alt" onclick="safkaFetch(${IMP.page-1})">← السابق</button>`:""}<span class="text-xs self-center">${IMP.page} / ${IMP.pages}</span>${IMP.page<(IMP.pages||1)?`<button class="alt" onclick="safkaFetch(${IMP.page+1})">التالي →</button>`:""}</div>`;
+}
+function impResults(){
+ const r=IMP.results||[];
+ if(!r.length)return"";
+ return`<div class="rounded-xl bg-emerald-50 dark:bg-emerald-950 p-2 text-xs space-y-1"><b>نتيجة الاستيراد</b>${r.map(x=>`<div>${x[0]} ${esc(x[1])} — ${esc(x[2])}</div>`).join("")}</div>`;
+}
+function importBox(){
+ const st=IMP.st;
+ let body="";
+ if(st==="check")body=`<p class="text-sm">⏳ بجيب منتجات صفقة…</p>`;
+ else if(st==="error")body=`<p class="text-sm text-red-600">⚠️ ${esc(IMP.err||"مشكلة")}</p><button class="alt" onclick="safkaStatus()">إعادة المحاولة</button>`;
+ else if(st==="nokey")body=`<p class="text-sm">🔑 الصق مفتاح صفقة مرة واحدة بس. المفتاح بيتحفظ على السيرفر، مش في الصفحة.</p>
+   <input id="skk" class="in" type="password" dir="ltr" autocomplete="off" placeholder="api-safka-key">
+   <button class="btn" onclick="safkaSaveKey()" ${IMP.saving?"disabled":""}>${IMP.saving?"⏳ بحفظ…":"حفظ المفتاح"}</button>
+   ${IMP.msg?`<p class="text-xs text-red-600">⚠️ ${esc(IMP.msg)}</p>`:""}`;
+ else if(st==="ready")body=`<div class="flex gap-2"><input id="skq" class="in" placeholder="ابحث باسم المنتج أو الباركود" value="${esc(IMP.q||"")}" oninput="IMP.q=this.value"><button class="btn" onclick="safkaFetch(1)" ${IMP.busy?"disabled":""}>${IMP.busy?"⏳":"🔎"} جلب</button></div>
+   <p class="text-xs opacity-70">${IMP.total} منتج في صفقة${IMP.stamp?" · آخر تحديث: "+esc(String(IMP.stamp).slice(0,16).replace("T"," ")):""}</p>
+   <label class="text-xs block">نسبة عمولة المسوق من عمولة صفقة (%)<input id="imppct" class="in" type="number" inputmode="numeric" value="${esc(String(IMP.pct))}" oninput="IMP.pct=this.value"></label>
+   ${IMP.items.length?impList():`<p class="text-sm">${IMP.busy?"⏳ بجيب المنتجات…":"اضغط جلب"}</p>`}
+   ${impResults()}`;
+ else body=`<p class="text-sm">اسحب منتجات صفقة (الاسم والسعر والصور والوصف) وتضيفها للمنتجات عندك بضغطة.</p><button class="btn" onclick="safkaStatus()">📥 جلب منتجات صفقة</button>`;
+ if(admin&&!IMP.st&&!IMP.pinging)setTimeout(()=>{if(!IMP.st&&!IMP.pinging&&admin)safkaStatus()},300);
+ return`<details class="card space-y-2"><summary><b>📥 استيراد من صفقة</b></summary>${body}</details>`;
+}
 function addProduct(){if(busy)return toast("انتظر انتهاء الرفع");const n=V("pn"),price=+V("pp"),full=+V("pf"),aff=+V("pa");if(!n||!(price>0)||!(aff>0)||aff>full)return toast("أكمل البيانات، وعمولة المسوق لا تزيد عن الكاملة");if(+V("pmax")&&+V("pmax")<price)return toast("أقصى سعر لازم يكون أكبر من سعر البيع");db.P.push({max:+V("pmax")||0,id:Date.now(),n,price,full,aff,stock:+V("ps")||0,wa:V("pw2"),img:V("pimg"),video:V("pvid"),copy:V("pcopy"),tier:V("ptier"),cat:V("pcat"),imgs:lines("pimgs"),videos:urls("pvideos"),titles:list("ptitles"),tags:V("ptags"),pin:$("ppin").checked,obj:"لا توجد ردود جاهزة بعد.",createdAt:Date.now()});notice("new",db.P[db.P.length-1]);save();clearDraft(PROD);render();toast("تمت الإضافة")}
 const crcTab=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 const crc32=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=crcTab[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};

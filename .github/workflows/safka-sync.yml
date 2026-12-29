@@ -1,0 +1,118 @@
+name: Safka products sync
+
+# بيجيب منتجات صفقة من الـ Public API ويكتبها في products.json
+# المفتاح بيتقرأ من Repository secret اسمه SAFKA_KEY (مش بيتكتب في الريبو ولا في الصفحة)
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: safka-sync
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch products from Safka
+        env:
+          SAFKA_KEY: ${{ secrets.SAFKA_KEY }}
+        run: |
+          if [ -z "$SAFKA_KEY" ]; then
+            echo "::error::Add the Safka key as a repository secret named SAFKA_KEY (Settings > Secrets and variables > Actions > New repository secret)."
+            exit 1
+          fi
+          node - <<'JS'
+          const fs = require('fs');
+          const KEY = process.env.SAFKA_KEY;
+          const BASE = 'https://api.safka-eg.com/api/v1/public/products';
+          const num = (v) => {
+            const n = Number(v);
+            return Number.isFinite(n) ? n : 0;
+          };
+          const clean = (it) => {
+            const imgs = (it.images || []).filter(Boolean);
+            const props = (it.properties || []).map((x) => ({
+              k: String(x && x.key != null ? x.key : ''),
+              v: String(x && x.value != null ? x.value : '')
+            }));
+            const faqs = (it.faqs || [])
+              .filter((f) => f && f.is_active !== false)
+              .slice(0, 6)
+              .map((f) => ({ q: String(f.question || ''), a: String(f.answer || '') }));
+            return {
+              id: String(it._id || it.id || ''),
+              name: String(it.name || ''),
+              barcode: String(it.barcode || ''),
+              sale_price: num(it.sale_price),
+              image: String(it.image || imgs[0] || ''),
+              images: imgs.slice(0, 8),
+              description: String(it.description || '').slice(0, 2000),
+              note: String(it.note || ''),
+              media_url: String(it.media_url || ''),
+              props: props.slice(0, 6),
+              faqs
+            };
+          };
+          (async () => {
+            const items = [];
+            const seen = new Set();
+            let page = 1;
+            let pages = 1;
+            while (page <= pages && page <= 80) {
+              const url = BASE + '?page=' + page + '&size=50';
+              const res = await fetch(url, {
+                headers: { 'api-safka-key': KEY, Accept: 'application/json' }
+              });
+              const text = await res.text();
+              if (!res.ok) {
+                console.error('Safka HTTP ' + res.status + ': ' + text.slice(0, 300));
+                process.exit(1);
+              }
+              let json;
+              try {
+                json = JSON.parse(text);
+              } catch (e) {
+                console.error('Safka returned non-JSON: ' + text.slice(0, 300));
+                process.exit(1);
+              }
+              pages = Number(json.pages) || 1;
+              for (const it of json.data || []) {
+                const c = clean(it);
+                if (!c.id || seen.has(c.id)) continue;
+                seen.add(c.id);
+                items.push(c);
+              }
+              page += 1;
+            }
+            if (!items.length) {
+              console.error('Safka returned zero products - keeping the old file.');
+              process.exit(1);
+            }
+            const out = { updated: new Date().toISOString(), total: items.length, items };
+            fs.writeFileSync('products.json', JSON.stringify(out));
+            console.log('wrote products.json with ' + items.length + ' products');
+          })().catch((e) => {
+            console.error(e && e.stack ? e.stack : e);
+            process.exit(1);
+          });
+          JS
+
+      - name: Commit products.json
+        run: |
+          git config user.name "safka-sync"
+          git config user.email "actions@users.noreply.github.com"
+          git add products.json
+          if git diff --cached --quiet; then
+            echo "products.json unchanged"
+          else
+            git commit -m "تحديث منتجات صفقة"
+            git push
+          fi

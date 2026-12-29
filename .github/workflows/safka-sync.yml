@@ -4,6 +4,9 @@ name: Safka products sync
 # المفتاح بيتقرأ من Repository secret اسمه SAFKA_KEY (مش بيتكتب في الريبو ولا في الصفحة)
 
 on:
+  push:
+    paths-ignore:
+      - products.json
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:

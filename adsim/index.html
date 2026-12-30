@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ads Manager Simulator</title>
-<link rel="manifest" href="/adsim/manifest.json">
+<link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1877F2">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Ads Manager">
-<link rel="icon" type="image/png" sizes="192x192" href="/adsim/icon-192.png">
-<link rel="apple-touch-icon" href="/adsim/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 
 <style>
 :root{--bg:#F0F2F5;--blue:#1877F2;--green:#42B72A;--ink:#1c2b33;--mut:#65676b;--line:#ced0d4}
@@ -161,6 +161,6 @@ const mo=new MutationObserver(bi);
 $('q').placeholder='بحث بالاسم | Search by name';
 render();bi();
 </script><script>
-if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/adsim/sw.js',{scope:'/adsim/'}).catch(function(){})})}
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){})})}
 </script>
 </body></html>

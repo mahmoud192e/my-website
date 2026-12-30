@@ -1,13 +1,13 @@
 /* Ads Manager Simulator - offline shell */
 const CACHE = 'adsim-v1';
 const ASSETS = [
-  '/adsim/',
-  '/adsim/index.html',
-  '/adsim/manifest.json',
-  '/adsim/icon-192.png',
-  '/adsim/icon-512.png',
-  '/adsim/maskable-512.png',
-  '/adsim/apple-touch-icon.png'
+  './',
+  'index.html',
+  'manifest.json',
+  'icon-192.png',
+  'icon-512.png',
+  'maskable-512.png',
+  'apple-touch-icon.png'
 ];
 
 self.addEventListener('install', function (e) {
@@ -39,7 +39,7 @@ self.addEventListener('fetch', function (e) {
         }
         return res;
       }).catch(function () {
-        return caches.match('/adsim/');
+        return caches.match('./');
       });
     })
   );

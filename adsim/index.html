@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ads Manager Simulator</title>
+<link rel="manifest" href="/adsim/manifest.json">
+<meta name="theme-color" content="#1877F2">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Ads Manager">
+<link rel="icon" type="image/png" sizes="192x192" href="/adsim/icon-192.png">
+<link rel="apple-touch-icon" href="/adsim/apple-touch-icon.png">
+
+<style>
+:root{--bg:#F0F2F5;--blue:#1877F2;--green:#42B72A;--ink:#1c2b33;--mut:#65676b;--line:#ced0d4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:13px system-ui,Roboto,Ubuntu,sans-serif;display:flex;min-height:100vh}
+nav{width:190px;background:#fff;border-inline-end:1px solid var(--line);padding:10px;flex:none}nav b{display:block;padding:8px;font-size:15px}
+nav button{display:block;width:100%;text-align:start;border:0;background:none;padding:10px;border-radius:6px}nav .on{background:#e7f3ff;color:var(--blue);font-weight:600}
+main{flex:1;min-width:0;padding:12px}.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+button,input,select,textarea{font:inherit;color:inherit}button{background:#fff;border:1px solid var(--line);border-radius:6px;padding:7px 12px;font-weight:600;cursor:pointer}
+.g{background:var(--green);border-color:var(--green);color:#fff}.b{background:var(--blue);border-color:var(--blue);color:#fff}
+input,select,textarea{border:1px solid var(--line);border-radius:6px;padding:7px;background:#fff}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;overflow:auto;padding:0}
+table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{border-bottom:1px solid var(--line);border-right:1px solid #e4e6eb;padding:8px 10px;text-align:center}th{white-space:pre-line;background:#f7f8fa;font-size:12px}
+td:nth-child(2){text-align:start}tfoot td{font-weight:700;background:#f7f8fa}
+a{color:var(--blue);cursor:pointer;margin-right:8px}.acts{font-size:11px}
+.sw{appearance:none;width:32px;height:18px;border-radius:9px;background:#bcc0c4;position:relative;padding:0;cursor:pointer}.sw:before{content:"";position:absolute;width:14px;height:14px;background:#fff;border-radius:50%;top:1px;left:1px}.sw:checked{background:var(--blue)}.sw:checked:before{left:15px}
+.st:before{content:"●";margin-right:5px;color:#bcc0c4}.Active:before{color:var(--green)}.Learning:before{color:#f5a623}
+#ov{position:fixed;inset:0;background:#0006;display:none;justify-content:flex-end}#dr{width:min(960px,100%);background:var(--bg);display:flex;flex-direction:column}
+#dr header,#dr footer{background:#fff;padding:10px;display:flex;gap:8px;align-items:center;border-block:1px solid var(--line)}#body{flex:1;overflow:auto;display:flex;gap:12px;padding:12px;flex-wrap:wrap;align-content:flex-start}
+#form{flex:1 1 380px}#pv{flex:0 0 320px}section{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:10px}h4{margin:0 0 10px;font-size:14px}
+label{display:block;font-weight:600;margin-bottom:10px}label>input:not([type=checkbox]),label>select,label>textarea{display:block;width:100%;margin-top:4px;font-weight:400}
+.chk{display:inline-block;margin:0 12px 8px 0;font-weight:400}.tag{display:inline-block;background:#e7f3ff;border-radius:4px;padding:4px 8px;margin:0 4px 4px 0}
+.ph{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}.ph>div{padding:9px 12px}.media{width:100%;aspect-ratio:1;object-fit:cover;background:#dfe3ea;display:flex;align-items:center;justify-content:center;color:var(--mut)}
+.tall .media{aspect-ratio:9/16}.cta{display:flex;justify-content:space-between;gap:8px;align-items:center;background:#f0f2f5}
+.kpi{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}.kpi div{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px;min-width:140px}.kpi b{display:block;font-size:20px}
+@media(max-width:700px){body{display:block}nav{width:auto;display:flex;overflow:auto}nav b{display:none}}
+</style></head><body>
+<nav id="nav"></nav>
+<main><div class="bar">
+<button class="g" onclick="openEd()">+ Create</button><button class="b" onclick="simulate()">Simulate 24h Results</button>
+<input id="q" placeholder="Search by name" oninput="render()">
+<select id="fs" onchange="render()"><option value="">All delivery</option><option>Active</option><option>Learning</option><option>Draft</option><option>Off</option></select>
+<select id="range" onchange="render()"><option value="0">Maximum</option><option value="1">Last simulated day</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
+<span id="info"></span></div><div id="view"></div></main>
+<div id="ov"><div id="dr"><header id="steps"></header><div id="body"><div id="form"></div><div id="pv"></div></div>
+<footer><button onclick="closeEd()">Close</button><span id="err" style="color:#d93025;flex:1"></span><button onclick="save(true)">Save draft</button><button onclick="go(-1)">Back</button><button onclick="go(1)">Next</button><button class="g" onclick="save(false)">Publish</button></footer></div></div>
+<script>
+const $=id=>document.getElementById(id),uid=()=>Math.random().toString(36).slice(2,9),copy=o=>JSON.parse(JSON.stringify(o));
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let S={day:0,c:[]};try{S=JSON.parse(localStorage.adsim)||S}catch(e){}
+function persist(){try{localStorage.adsim=JSON.stringify(S)}catch(e){alert('مساحة التخزين ممتلئة أو محظورة، التغييرات لم تُحفظ.\nStorage is full or blocked. Changes are not saved.')}}
+const vids={};let tab='Campaigns',scope=null,D,ed,step;
+const OBJ=['Awareness','Traffic','Engagement','Leads','App Promotion','Sales'];
+const CITY={Egypt:['Cairo','Giza','Alexandria','Mansoura','Tanta','Assiut'],'Saudi Arabia':['Riyadh','Jeddah','Mecca','Medina','Dammam','Khobar']};
+const PL=['Facebook Feed','Instagram Reels','Stories','Messenger'];
+const GOAL={Awareness:['Reach','Impressions'],Traffic:['Link clicks','Landing page views'],Engagement:['Conversations','Post engagement'],Leads:['Leads','Conversations'],'App Promotion':['App installs'],Sales:['Purchases','Conversations','Value']};
+const newAd=()=>({id:uid(),name:'New ad',on:true,page:'My Store EG',ig:'@mystore.eg',format:'Single image/video',text:'',headline:'',desc:'',cta:'Shop Now',media:'',mtype:'',days:{}});
+const newSet=()=>({id:uid(),name:'New ad set',on:true,conv:'Website',goal:'',btype:'Daily',budget:300,start:new Date().toISOString().slice(0,10),end:'',country:'Egypt',cities:['Cairo'],amin:18,amax:65,gender:'All',tags:[],pmode:'Advantage+',places:[...PL],ads:[newAd()]});
+const newC=()=>({id:uid(),name:'New campaign',on:true,draft:false,obj:'Sales',cbo:false,budget:500,bid:'Highest volume',cap:0,special:'None',sets:[newSet()]});
+
+/* aggregation */
+function rows(level){const out=[];S.c.forEach(c=>{if(level=='c')return out.push({c,o:c,ads:c.sets.flatMap(s=>s.ads)});c.sets.forEach(s=>{if(level=='s')return out.push({c,s,o:s,ads:s.ads});s.ads.forEach(a=>out.push({c,s,a,o:a,ads:[a]}))})});return out}
+function sum(ads){const n=+$('range').value,t={spend:0,impr:0,reach:0,clicks:0,res:0,rev:0};ads.forEach(a=>Object.entries(a.days).forEach(([d,m])=>{if(!n||d>S.day-n)for(const k in t)t[k]+=m[k]}));return t}
+function status(r){if(r.c.draft)return'Draft';if(!r.c.on||(r.s&&!r.s.on)||(r.a&&!r.a.on))return'Off';const res=r.ads.reduce((n,a)=>n+Object.values(a.days).reduce((x,m)=>x+m.res,0),0);return res<50?'Learning':'Active'}
+const nf=(n,d=0)=>n.toLocaleString('en',{maximumFractionDigits:d,minimumFractionDigits:d}),money=n=>'EGP '+nf(n,2);
+const cells=(t,aw)=>[nf(t.res),nf(t.reach),nf(t.impr),t.res?money(t.spend/t.res*(aw?1000:1)):'—',money(t.spend),t.rev&&t.spend?nf(t.rev/t.spend,2)+'x':'—',t.impr?nf(t.clicks/t.impr*100,2)+'%':'—'];
+
+/* views */
+function render(){
+$('nav').innerHTML='<b>Ads Manager Sim</b>'+['Campaigns','Ad Sets','Ads','Audience','Reports'].map(x=>`<button class="${x==tab?'on':''}" onclick="tab='${x}';scope=null;render()">${x}</button>`).join('');
+$('info').textContent='Simulated days: '+S.day;
+if(tab=='Audience')return audience();if(tab=='Reports')return reports();
+const L={Campaigns:'c','Ad Sets':'s',Ads:'a'}[tab],q=$('q').value.toLowerCase(),f=$('fs').value;
+const list=rows(L).filter(r=>r.o.name.toLowerCase().includes(q)&&(!f||status(r)==f)&&(!scope||r.c.id==scope));
+const body=list.map(r=>{const id=`'${r.c.id}','${r.s?.id||''}','${r.a?.id||''}'`,st=status(r),t=sum(r.ads);
+const bud=L=='c'?(r.c.cbo?money(r.c.budget)+' daily':'Ad set budget'):L=='s'?(r.c.cbo?'Campaign budget':money(r.s.budget)+' '+r.s.btype.toLowerCase()):'—';
+return`<tr><td><input type="checkbox" class="sw" aria-label="On or off" ${r.o.on?'checked':''} onchange="act('toggle',${id})"></td><td><a onclick="${L=='c'?`scope='${r.c.id}';tab='Ad Sets';render()`:`openEd(${id})`}">${esc(r.o.name)}</a><div class="acts"><a onclick="openEd(${id})">Edit</a><a onclick="act('dup',${id})">Duplicate</a><a onclick="act('del',${id})">Delete</a></div></td><td><span class="st ${st}">${st}</span></td><td>${r.c.bid}</td><td>${bud}</td>${cells(t,r.c.obj=='Awareness').map(x=>`<td>${x}</td>`).join('')}</tr>`}).join('');
+const T=cells(sum(list.flatMap(r=>r.ads)));T[0]=T[3]='—';
+$('view').innerHTML=`<div class="card"><table><thead><tr>${['Off / On',tab.slice(0,-1)+' name','Delivery','Bid strategy','Budget','Results','Reach','Impressions','Cost per result','Amount spent','ROAS','CTR'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${body||'<tr><td colspan="12">Nothing here yet. Press Create to build a campaign.</td></tr>'}</tbody><tfoot><tr><td></td><td>Total (${list.length})</td><td></td><td></td><td></td>${T.map(x=>`<td>${x}</td>`).join('')}</tr></tfoot></table></div>`}
+function audience(){$('view').innerHTML='<div class="card"><table><tr><th>Ad set</th><th>Locations</th><th>Age and gender</th><th>Interests</th><th>Placements</th></tr>'+rows('s').map(({s})=>`<tr><td>${esc(s.name)}</td><td>${s.cities.join(', ')}</td><td>${s.amin}–${s.amax==65?'65+':s.amax}, ${s.gender}</td><td>${esc(s.tags.join(', ')||'Broad')}</td><td>${s.pmode=='Manual'?s.places.join(', '):'Advantage+'}</td></tr>`).join('')+'</table></div>'}
+function reports(){const t=sum(rows('a').flatMap(r=>r.ads));$('view').innerHTML='<div class="kpi">'+[['Spend',money(t.spend)],['Impressions',nf(t.impr)],['Clicks',nf(t.clicks)],['CPC',t.clicks?money(t.spend/t.clicks):'—'],['CPM',t.impr?money(t.spend/t.impr*1000):'—'],['Purchase value',money(t.rev)]].map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join('')+'</div><button onclick="csv()">Export CSV</button>'}
+function csv(){const out=[['الحملة | Campaign','الهدف | Objective','النتائج | Results','الوصول | Reach','الظهور | Impressions','النقرات | Clicks','الإنفاق | Spend EGP','الإيراد | Revenue EGP'],...rows('c').map(r=>{const t=sum(r.ads);return[r.c.name,r.c.obj,t.res,t.reach,t.impr,t.clicks,t.spend.toFixed(2),t.rev.toFixed(2)]})].map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+out],{type:'text/csv'}));a.download='report.csv';a.click()}
+
+function act(k,cid,sid,aid){const c=S.c.find(x=>x.id==cid),s=c.sets.find(x=>x.id==sid),a=s?.ads.find(x=>x.id==aid),o=a||s||c,arr=a?s.ads:s?c.sets:S.c;
+if(k=='toggle')o.on=!o.on;
+if(k=='del'){if(!confirm('حذف | Delete "'+o.name+'"?'))return;arr.splice(arr.indexOf(o),1)}
+if(k=='dup'){const n=copy(o);(function fresh(x){const old=x.id;x.id=uid();if(x.days)x.days={};if(vids[old])vids[x.id]=vids[old];(x.sets||x.ads||[]).forEach(fresh)})(n);n.name+=' - Copy';arr.splice(arr.indexOf(o)+1,0,n)}
+persist();render()}
+
+/* editor */
+function openEd(cid,sid,aid){const c=S.c.find(x=>x.id==cid),s=c&&(c.sets.find(x=>x.id==sid)||c.sets[0]),a=s&&(s.ads.find(x=>x.id==aid)||s.ads[0]);
+const nc=c?null:newC(),C=c||nc,St=s||C.sets[0]||newSet(),A=a||St.ads[0]||newAd();
+D=copy({c:C,s:St,a:A});ed=!!c;step=aid?3:sid?2:1;$('ov').style.display='flex';draw()}
+function closeEd(){$('ov').style.display='none'}
+function go(n){step=Math.min(3,Math.max(1,step+n));draw()}
+const get=p=>p.split('.').reduce((o,k)=>o[k],D);
+const inp=(l,p,type='text')=>`<label>${l}<input type="${type}" data-k="${p}" value="${esc(get(p))}"></label>`;
+const sel=(l,p,opts)=>`<label>${l}<select data-k="${p}">${opts.map(o=>`<option ${o==get(p)?'selected':''}>${o}</option>`).join('')}</select></label>`;
+const box=(h,x)=>`<section><h4>${h}</h4>${x}</section>`;
+const checks=(p,opts)=>opts.map(o=>`<label class="chk"><input type="checkbox" data-list="${p}" value="${o}" ${get(p).includes(o)?'checked':''}> ${o}</label>`).join('');
+function draw(){const{c,s}=D;$('err').textContent='';
+$('steps').innerHTML=['Campaign','Ad set','Ad'].map((x,i)=>`<button class="${step==i+1?'b':''}" onclick="step=${i+1};draw()">${x}</button>`).join('');
+if(!GOAL[c.obj].includes(s.goal))s.goal=GOAL[c.obj][0];
+const limited=c.special!='None';if(limited){s.amin=18;s.amax=65;s.gender='All'}
+let h='';
+if(step==1)h=box('Campaign',inp('Campaign name','c.name')+'<label>Buying type<select><option>Auction</option></select></label>'+sel('Campaign objective','c.obj',OBJ))
++box('Budget and bidding',`<label class="chk"><input type="checkbox" class="sw" data-k="c.cbo" ${c.cbo?'checked':''}> Advantage+ campaign budget</label>`+(c.cbo?inp('Daily campaign budget (EGP)','c.budget','number'):'')+sel('Bid strategy','c.bid',['Highest volume','Cost per result goal','Bid cap'])+(c.bid!='Highest volume'?inp('Cost or bid amount (EGP)','c.cap','number'):''))
++box('Special ad categories',sel('Category','c.special',['None','Housing / Real estate','Credit','Employment']));
+if(step==2)h=box('Conversion',inp('Ad set name','s.name')+(c.obj=='Awareness'?'':sel('Conversion location','s.conv',['Website','Messaging apps (WhatsApp / Messenger)','Instant forms']))+sel('Performance goal','s.goal',GOAL[c.obj]))
++box('Budget and schedule',(c.cbo?'<p>Budget is set at campaign level.</p>':sel('Budget type','s.btype',['Daily','Lifetime'])+inp('Budget (EGP)','s.budget','number'))+inp('Start date','s.start','date')+inp('End date (required for lifetime)','s.end','date'))
++box('Audience controls',sel('Country','s.country',Object.keys(CITY))+checks('s.cities',CITY[s.country])+(limited?'<p>Age and gender are locked for this special ad category.</p>':inp('Minimum age (18–65)','s.amin','number')+inp('Maximum age (65 means 65+)','s.amax','number')+sel('Gender','s.gender',['All','Men','Women']))+'<label>Detailed targeting (type and press Enter)<input id="tag"></label>'+s.tags.map((t,i)=>`<span class="tag">${esc(t)} <a onclick="D.s.tags.splice(${i},1);draw()">✕</a></span>`).join(''))
++box('Placements',sel('Placement option','s.pmode',['Advantage+','Manual'])+(s.pmode=='Manual'?checks('s.places',PL):''));
+if(step==3)h=box('Identity',inp('Ad name','a.name')+sel('Facebook Page','a.page',['My Store EG','Riyadh Deals','Cairo Homes'])+sel('Instagram account','a.ig',['@mystore.eg','@riyadh.deals','@cairo.homes']))
++box('Ad setup and creative',sel('Format','a.format',['Single image/video','Carousel'])+'<label>Image or video<input type="file" accept="image/*,video/*" onchange="upload(this.files[0])"></label>'+`<label>Primary text<textarea rows="3" data-k="a.text">${esc(D.a.text)}</textarea></label>`+inp('Headline','a.headline')+inp('Description','a.desc')+sel('Call to action','a.cta',['Shop Now','Send Message','Learn More','Sign Up']));
+$('form').innerHTML=h;$('pv').style.display=step==3?'':'none';preview();
+const tg=$('tag');if(tg)tg.onkeydown=e=>{if(e.key=='Enter'&&tg.value.trim()){D.s.tags.push(tg.value.trim());draw();$('tag').focus()}}}
+let place='Facebook Feed';
+function preview(){const a=D.a,tall=/Reels|Stories/.test(place),src=vids[a.id]||a.media;
+const m=src?(a.mtype=='video'?`<video class="media" src="${src}" controls muted></video>`:`<img class="media" src="${src}" alt="Ad creative">`):'<div class="media">Upload an image or video</div>';
+$('pv').innerHTML=`<label>Preview<select onchange="place=this.value;preview()">${PL.map(p=>`<option ${p==place?'selected':''}>${p}</option>`).join('')}</select></label><div class="ph ${tall?'tall':''}"><div><b>${esc(place.includes('Instagram')?a.ig:a.page)}</b><br><small>Sponsored</small></div><div dir="auto">${esc(a.text||'Your primary text')}</div>${m}${a.format=='Carousel'?'<div>‹ Card 1 of 3 ›</div>':''}<div class="cta"><span dir="auto"><b>${esc(a.headline||'Headline')}</b><br>${esc(a.desc)}</span><button>${a.cta}</button></div><div>👍 Like 💬 Comment ↗ Share</div></div>`}
+$('form').addEventListener('input',e=>{const t=e.target,{k,list}=t.dataset;
+if(list){const[o,p]=list.split('.');D[o][p]=t.checked?[...D[o][p],t.value]:D[o][p].filter(x=>x!=t.value)}
+if(k){const[o,p]=k.split('.');D[o][p]=t.type=='checkbox'?t.checked:t.type=='number'?+t.value:t.value;if(k=='s.country')D.s.cities=[CITY[t.value][0]];if(o=='a')preview()}});
+$('form').addEventListener('change',e=>{if(/^(c\.(obj|cbo|bid|special)|s\.(country|pmode|btype))$/.test(e.target.dataset.k))draw()});
+function upload(f){if(!f)return;const a=D.a;if(f.type.startsWith('video')){a.mtype='video';a.media='';vids[a.id]=URL.createObjectURL(f);return preview()}
+const img=new Image();img.onload=()=>{const k=Math.min(1,720/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=img.width*k;cv.height=img.height*k;cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);a.media=cv.toDataURL('image/jpeg',.75);a.mtype='image';delete vids[a.id];URL.revokeObjectURL(img.src);preview()};img.src=URL.createObjectURL(f)}
+function save(draft){const{c,s,a}=D,bad=(m,n)=>{step=n;draw();$('err').textContent=m};
+if(!draft){if(!c.name.trim())return bad('Add a campaign name.',1);if((c.cbo?c.budget:s.budget)<50)return bad('Budget must be at least EGP 50.',c.cbo?1:2);if(c.bid!='Highest volume'&&!(c.cap>0))return bad('Enter a cost or bid amount.',1);if(!s.cities.length)return bad('Select at least one city.',2);if(s.amin<18||s.amax>65||s.amin>s.amax)return bad('Age must be a range from 18 to 65.',2);if(s.pmode=='Manual'&&!s.places.length)return bad('Select a placement.',2);if((!c.cbo&&s.btype=='Lifetime'&&!s.end)||(s.end&&s.end<s.start))return bad('Set a valid end date.',2);if(!a.text.trim()||!a.headline.trim())return bad('Add primary text and a headline.',3)}
+const old=S.c.find(x=>x.id==c.id);c.draft=draft&&(!old||old.draft);
+const put=(arr,x)=>{const i=arr.findIndex(y=>y.id==x.id);i<0?arr.push(x):arr[i]=x};
+put(s.ads,a);put(c.sets,s);put(S.c,c);persist();closeEd();scope=null;render()}
+
+/* simulation: illustrative ranges, not real Meta benchmarks */
+const R=(a,b)=>a+Math.random()*(b-a);
+function quality(s,a){return Math.min(1,.2+(a.media||vids[a.id]?.25:0)+(a.text.length>40&&a.text.length<250?.15:.05)+(a.headline.length>5&&a.headline.length<45?.1:0)+(a.desc?.05:0)+(a.mtype=='video'||a.format=='Carousel'?.1:0)+(s.tags.length&&s.tags.length<6?.1:0)+(s.pmode=='Advantage+'?.05:0))}
+function simulate(){const live=S.c.filter(c=>!c.draft&&c.on);if(!live.length)return alert('انشر حملة وشغلها أولًا.\nPublish and switch on a campaign first.');S.day++;
+live.forEach(c=>{const sets=c.sets.filter(s=>s.on&&s.ads.some(a=>a.on));sets.forEach(s=>{const ads=s.ads.filter(a=>a.on);let budget=c.cbo?c.budget/sets.length:s.budget;
+if(!c.cbo&&s.btype=='Lifetime'){const days=Math.max(1,(new Date(s.end)-new Date(s.start))/864e5+1),spent=s.ads.reduce((n,a)=>n+Object.values(a.days).reduce((x,m)=>x+m.spend,0),0);budget=Math.min(s.budget/days,s.budget-spent)}
+if(!(budget>0))return;
+ads.forEach(a=>{const q=quality(s,a),sa=s.country=='Saudi Arabia',msg=c.obj!='Awareness'&&(s.conv.startsWith('Messaging')||s.goal=='Conversations');
+let spend=budget/ads.length*R(.92,1);
+const cpm=(sa?R(110,220):R(28,60))*(1.2-q*.35)*(s.cities.length<2?1.08:1);
+const ctr=Math.min(.035,Math.max(.008,.008+q*.022+R(-.003,.005)));
+const cvr={Traffic:s.goal=='Link clicks'?1:R(.65,.85),Engagement:R(1.5,3),Leads:R(.05,.14),'App Promotion':R(.08,.2),Sales:R(.01,.04)}[c.obj];
+const rate=msg?R(.1,.28):cvr;
+if(c.bid!='Highest volume'&&c.cap){const est=c.obj=='Awareness'?cpm*1.3:cpm/1000/ctr/rate;spend*=Math.min(1,(c.cap/est)**2)}
+const impr=Math.round(spend/cpm*1000),reach=Math.round(impr/R(1.1,1.5)),clicks=Math.round(impr*ctr);
+const exp=c.obj=='Awareness'?reach:clicks*rate*(.7+q*.5),res=Math.floor(exp)+(Math.random()<exp%1?1:0);
+const rev=c.obj=='Sales'&&!msg?res*(sa?R(1800,4000):R(450,1100)):0;
+a.days[S.day]={spend,impr,reach,clicks,res,rev}})})});persist();render()}
+const AR={"Ads Manager Sim": "محاكي مدير الإعلانات", "Campaigns": "الحملات", "Ad Sets": "المجموعات الإعلانية", "Ads": "الإعلانات", "Audience": "الجمهور", "Reports": "التقارير", "+ Create": "+ إنشاء", "Simulate 24h Results": "محاكاة نتائج 24 ساعة", "All delivery": "كل حالات العرض", "Active": "نشطة", "Learning": "مرحلة التعلم", "Draft": "مسودة", "Off": "متوقفة", "Maximum": "كل المدة", "Last simulated day": "آخر يوم", "Last 7 days": "آخر 7 أيام", "Last 30 days": "آخر 30 يومًا", "Off / On": "تشغيل / إيقاف", "Campaign name": "اسم الحملة", "Ad Set name": "اسم المجموعة", "Ad set name": "اسم المجموعة", "Ad name": "اسم الإعلان", "Delivery": "حالة العرض", "Bid strategy": "استراتيجية المزايدة", "Budget": "الميزانية", "Results": "النتائج", "Reach": "الوصول", "Impressions": "مرات الظهور", "Cost per result": "تكلفة النتيجة", "Amount spent": "المبلغ المصروف", "ROAS": "عائد الإنفاق", "CTR": "نسبة النقر", "Edit": "تعديل", "Duplicate": "نسخ", "Delete": "حذف", "Ad set budget": "ميزانية المجموعة", "Campaign budget": "ميزانية الحملة", "Nothing here yet. Press Create to build a campaign.": "لا يوجد شيء بعد. اضغط إنشاء لعمل حملة.", "Ad set": "المجموعة الإعلانية", "Locations": "المواقع", "Age and gender": "العمر والنوع", "Interests": "الاهتمامات", "Placements": "أماكن الظهور", "Broad": "واسع", "Spend": "الإنفاق", "Clicks": "النقرات", "CPC": "تكلفة النقرة", "CPM": "تكلفة الألف ظهور", "Purchase value": "قيمة المشتريات", "Export CSV": "تصدير CSV", "Close": "إغلاق", "Save draft": "حفظ كمسودة", "Back": "السابق", "Next": "التالي", "Publish": "نشر", "Campaign": "الحملة", "Ad": "الإعلان", "Buying type": "نوع الشراء", "Auction": "المزاد", "Campaign objective": "هدف الحملة", "Awareness": "الوعي", "Traffic": "الزيارات", "Engagement": "التفاعل", "Leads": "العملاء المحتملون", "App Promotion": "الترويج للتطبيق", "Sales": "المبيعات", "Budget and bidding": "الميزانية والمزايدة", "Advantage+ campaign budget": "ميزانية الحملة Advantage+", "Daily campaign budget (EGP)": "ميزانية الحملة اليومية (جنيه)", "Highest volume": "أكبر عدد نتائج", "Cost per result goal": "هدف تكلفة النتيجة", "Bid cap": "حد المزايدة", "Cost or bid amount (EGP)": "مبلغ التكلفة أو المزايدة (جنيه)", "Special ad categories": "فئات الإعلانات الخاصة", "Category": "الفئة", "None": "لا يوجد", "Housing / Real estate": "الإسكان / العقارات", "Credit": "الائتمان", "Employment": "التوظيف", "Conversion": "التحويل", "Conversion location": "مكان التحويل", "Website": "الموقع الإلكتروني", "Messaging apps (WhatsApp / Messenger)": "تطبيقات المراسلة (واتساب / ماسنجر)", "Instant forms": "النماذج الفورية", "Performance goal": "هدف الأداء", "Link clicks": "نقرات الرابط", "Landing page views": "مشاهدات صفحة الهبوط", "Conversations": "المحادثات", "Post engagement": "التفاعل مع المنشور", "App installs": "تثبيت التطبيق", "Purchases": "عمليات الشراء", "Value": "القيمة", "Budget and schedule": "الميزانية والجدولة", "Budget is set at campaign level.": "الميزانية محددة على مستوى الحملة.", "Budget type": "نوع الميزانية", "Daily": "يومية", "Lifetime": "إجمالية", "Budget (EGP)": "الميزانية (جنيه)", "Start date": "تاريخ البداية", "End date (required for lifetime)": "تاريخ النهاية (مطلوب للإجمالية)", "Audience controls": "التحكم في الجمهور", "Country": "الدولة", "Egypt": "مصر", "Saudi Arabia": "السعودية", "Cairo": "القاهرة", "Giza": "الجيزة", "Alexandria": "الإسكندرية", "Mansoura": "المنصورة", "Tanta": "طنطا", "Assiut": "أسيوط", "Riyadh": "الرياض", "Jeddah": "جدة", "Mecca": "مكة", "Medina": "المدينة", "Dammam": "الدمام", "Khobar": "الخبر", "Age and gender are locked for this special ad category.": "العمر والنوع مقفولان لهذه الفئة الخاصة.", "Minimum age (18–65)": "أقل عمر (18–65)", "Maximum age (65 means 65+)": "أكبر عمر (65 تعني 65+)", "Gender": "النوع", "All": "الكل", "Men": "رجال", "Women": "نساء", "Detailed targeting (type and press Enter)": "الاستهداف التفصيلي (اكتب واضغط Enter)", "Placement option": "اختيار أماكن الظهور", "Advantage+": "تلقائي", "Manual": "يدوي", "Facebook Feed": "آخر أخبار فيسبوك", "Instagram Reels": "ريلز إنستجرام", "Stories": "القصص", "Messenger": "ماسنجر", "Identity": "الهوية", "Facebook Page": "صفحة فيسبوك", "Instagram account": "حساب إنستجرام", "Ad setup and creative": "إعداد الإعلان والتصميم", "Format": "التنسيق", "Single image/video": "صورة أو فيديو واحد", "Carousel": "العرض الدوار", "Image or video": "صورة أو فيديو", "Primary text": "النص الأساسي", "Headline": "العنوان", "Description": "الوصف", "Call to action": "زر الإجراء", "Shop Now": "تسوق الآن", "Send Message": "إرسال رسالة", "Learn More": "معرفة المزيد", "Sign Up": "التسجيل", "Preview": "المعاينة", "Sponsored": "إعلان ممول", "Your primary text": "النص الأساسي هنا", "Upload an image or video": "ارفع صورة أو فيديو", "‹ Card 1 of 3 ›": "‹ البطاقة 1 من 3 ›", "👍 Like 💬 Comment ↗ Share": "👍 أعجبني 💬 تعليق ↗ مشاركة", "Add a campaign name.": "أضف اسم الحملة.", "Budget must be at least EGP 50.": "أقل ميزانية 50 جنيه.", "Enter a cost or bid amount.": "أدخل مبلغ التكلفة أو المزايدة.", "Select at least one city.": "اختر مدينة واحدة على الأقل.", "Age must be a range from 18 to 65.": "العمر يجب أن يكون بين 18 و65.", "Select a placement.": "اختر مكان ظهور.", "Set a valid end date.": "حدد تاريخ نهاية صحيح.", "Add primary text and a headline.": "أضف النص الأساسي والعنوان."};
+function tr(s){const k=s.trim();if(AR[k])return AR[k]+' | '+k;
+let m;if(m=k.match(/^Simulated days: (\d+)$/))return 'أيام المحاكاة | Simulated days: '+m[1];
+if(m=k.match(/^Total \((\d+)\)$/))return 'الإجمالي | Total ('+m[1]+')';
+if(m=k.match(/^(EGP [\d.,]+) (daily|lifetime)$/))return m[1]+(m[2]=='daily'?' يوميًا | daily':' إجمالي | lifetime');return s}
+function bi(){mo.disconnect();const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
+while(n=w.nextNode()){const p=n.parentElement;if(/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.tagName)||n.done===n.data)continue;
+if(p.tagName=='OPTION'&&!p.hasAttribute('value'))p.value=n.data;
+let t=tr(n.data);if(p.tagName=='TH')t=t.replace(' | ','\n');n.data=n.done=t}
+mo.observe(document.body,{childList:true,subtree:true,characterData:true})}
+const mo=new MutationObserver(bi);
+$('q').placeholder='بحث بالاسم | Search by name';
+render();bi();
+</script><script>
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/adsim/sw.js',{scope:'/adsim/'}).catch(function(){})})}
+</script>
+</body></html>
